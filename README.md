@@ -239,6 +239,7 @@ python3 trainer.py --user       # pick the name again
 python3 trainer.py --voir veo   # a word's details (veo → ver)
 python3 trainer.py --dico       # a small explorer of the Vocabulaire and the Grammaire
 python3 trainer.py --restaurer  # put back the reviews of the log that an older copy overwrote (--dry: count only)
+python3 trainer.py --depuis ~/Documents/espanol-trainer-backups/firestore-….json   # put back a backup's cards Firestore lacks or holds older
 python3 trainer.py --journal    # day by day: answers, new cards, right at once, intervals given
 ```
 
