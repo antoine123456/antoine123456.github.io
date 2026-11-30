@@ -363,6 +363,24 @@ def journal(days=14):
     return "\n".join(out)
 
 
+BACKUPS = os.path.expanduser("~/Documents/espanol-trainer-backups")
+
+
+def backup_firestore(why):
+    """A copy of all the user's progress (users/<user> and every source doc) in
+    ~/Documents/espanol-trainer-backups/, before anything rewrites it (#282)."""
+    user = get_doc("users/%s" % USER)
+    out = {"why": why, "user": user, "sources": {}}
+    for src in user.get("sources") or []:
+        out["sources"][src["id"]] = get_doc("users/%s/sources/%s" % (USER, src["id"]))
+    os.makedirs(BACKUPS, exist_ok=True)
+    path = os.path.join(BACKUPS, "firestore-%s-%s.json" % (USER, time.strftime("%Y%m%d-%H%M%S")))
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False, default=str)
+    print(col(DIM, "sauvegarde : " + path))
+    return path
+
+
 def restore(dry):
     """ankiterm --restaurer (#279): the reviews in log.tsv that Firestore lost (a tab of
     the app sent an older copy over them) played again, card by card, from the state
@@ -375,6 +393,8 @@ def restore(dry):
     for f in rows_:
         by.setdefault(f[1], []).append(f)
     today = TODAY
+    if not dry:
+        backup_firestore("avant --restaurer")
     for sid, fs in by.items():
         meta = get_doc("users/%s/sources/%s" % (USER, sid))
         srs, nc = meta.get("srs") or {}, meta.get("newCount") or {}
