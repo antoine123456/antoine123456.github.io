@@ -736,7 +736,9 @@ def build_queue(by, names, srs, flagged, deck_name, new_left, sid):
     for c in cards:
         s = srs.get(str(c["id"]))
         if not s or s.get("state") == "new":
-            if all(seen(str(p)) for p in c.get("pre") or []):
+            # card.preReview (#292): learnt (in review), not just seen — a tense's endings before its verbs
+            ok = (lambda i: (srs.get(i) or {}).get("state") == "review") if c.get("preReview") else seen
+            if all(ok(str(p)) for p in c.get("pre") or []):
                 new.append(c)
         elif s["state"] in ("learning", "relearning") or s.get("due", 0) <= TODAY:
             due.append(c)
