@@ -84,6 +84,9 @@ PAREN = {
     "ver / mirar — yo : voir": "ver / mirar — yo: vedere",
     "ver / mirar — yo : regarder (avec attention)": "ver / mirar — yo: guardare (con attenzione)",
     "avoir — auxiliaire": "avere — ausiliare",
+    # the endings of a tense before its verbs (#292, add_terminaisons.py)
+    "comme hablar": "come hablar",
+    "comme comer, vivir": "come comer, vivir",
 }
 # Cards added to grammaire.json after the first build (deber, #155): their own
 # ids, after all the others, so that no card already here changes id.
@@ -96,7 +99,7 @@ TENSES = {"présent": "presente", "passé simple": "passato remoto", "futur": "f
 # Tags in Italian, except « conjugaison »: the app finds conjugation cards by it.
 TAGS = {"grammaire": "grammatica", "Pronoms": "pronomi", "articles": "articoli", "gérondif": "gerundio",
         "négation": "negazione", "obligation": "obbligo", "passés": "passati", "subjonctif": "congiuntivo",
-        "pronominaux": "pronominali", "ordre": "ordine"}
+        "pronominaux": "pronominali", "ordre": "ordine", "terminaison": "desinenza"}
 
 
 def translate_question(q):
@@ -117,12 +120,15 @@ def main():
     with open(os.path.join(HERE, "grammaire.json"), encoding="utf-8") as f:
         src = json.load(f)
     decks, i = [], 0
+    ends = sorted(c["id"] for d in src["decks"] for c in d["cards"] if c["id"].startswith("17915"))
     for d in src["decks"]:
         cards = []
         for c in d["cards"]:
             t = {k: v for k, v in c.items() if k != "srs"}  # fresh progress
             if c["id"] in LATE:
                 t["id"] = str(ID_BASE + (5000 + LATE.index(c["id"])) * 10 + 1)
+            elif c["id"].startswith("17915"):  # endings (#292): their own ids, nothing else moves
+                t["id"] = str(ID_BASE + (7000 + ends.index(c["id"])) * 10 + 1)
             else:
                 i += 1
                 t["id"] = str(ID_BASE + i * 10 + 1)
@@ -130,6 +136,12 @@ def main():
             t["tags"] = [TAGS.get(x, x) for x in c.get("tags", [])]
             cards.append(t)
         decks.append({"id": "it-" + d["id"], "name": DECKS[d["name"]], "cards": cards})
+    # card.pre points at French ids: the Italian ones (#292)
+    to_it = {c["id"]: t["id"] for d, td in zip(src["decks"], decks) for c, t in zip(d["cards"], td["cards"])}
+    for d in decks:
+        for t in d["cards"]:
+            if t.get("pre"):
+                t["pre"] = [to_it[p] for p in t["pre"]]
     out = {"version": 1, "source": "Grammatica spagnola (italiano)", "decks": decks, "styles": src.get("styles", [])}
     def translated_parts(q):  # only what was translated: the grey (…) and the tense
         return " ".join(re.findall(r"<span style='opacity:\.6'>\((.*)\)</span>", q) + re.findall(r"<br>([^<·]*) ·", q))

@@ -381,6 +381,31 @@ def backup_firestore(why):
     return path
 
 
+def restore_backup(path, dry):
+    """ankiterm --depuis FICHIER (#291): puts back, from a backup made by backup_firestore,
+    each card Firestore lacks or holds older (lastReview) — never one reviewed since.
+    A copy of the present state is made first. 80 cards per request."""
+    old = json.load(open(path, encoding="utf-8"))
+    if not dry:
+        backup_firestore("avant --depuis " + os.path.basename(path))
+    for sid, doc in (old.get("sources") or {}).items():
+        was = doc.get("srs") or {}
+        now = get_doc("users/%s/sources/%s" % (USER, sid)).get("srs") or {}
+        put = {cid: v for cid, v in was.items()
+               if isinstance(v, dict) and (v.get("lastReview") or 0) > ((now.get(cid) or {}).get("lastReview") or -1)}
+        print(col(BOLD, "%s" % sid) + col(DIM, " : %d dans la sauvegarde, %d dans Firestore, %d à remettre" % (len(was), len(now), len(put))))
+        if dry or not put:
+            continue
+        ids = list(put)
+        for k in range(0, len(ids), 80):  # the field paths go in the URL: kept short
+            part = ids[k:k + 80]
+            fs("PATCH", "users/%s/sources/%s" % (USER, sid), [("updateMask.fieldPaths", field_path("srs", c)) for c in part],
+               {"fields": {"srs": to_fs({c: put[c] for c in part})}})
+        print(col(GREEN, "  ✓ %d remise(s)" % len(put)))
+    if dry:
+        print(col(DIM, "essai : rien n'est écrit (sans --dry pour remettre)"))
+
+
 def restore(dry):
     """ankiterm --restaurer (#279): the reviews in log.tsv that Firestore lost (a tab of
     the app sent an older copy over them) played again, card by card, from the state
@@ -711,7 +736,9 @@ def build_queue(by, names, srs, flagged, deck_name, new_left, sid):
     for c in cards:
         s = srs.get(str(c["id"]))
         if not s or s.get("state") == "new":
-            if all(seen(str(p)) for p in c.get("pre") or []):
+            # card.preReview (#292): learnt (in review), not just seen — a tense's endings before its verbs
+            ok = (lambda i: (srs.get(i) or {}).get("state") == "review") if c.get("preReview") else seen
+            if all(ok(str(p)) for p in c.get("pre") or []):
                 new.append(c)
         elif s["state"] in ("learning", "relearning") or s.get("due", 0) <= TODAY:
             due.append(c)
@@ -1328,6 +1355,7 @@ def main():
     ap.add_argument("-l", "--liste", action="store_true", help="la liste des paquets pour en choisir un (sinon : tous ceux du jour, à la suite)")
     ap.add_argument("--dry", action="store_true", help="ne rien écrire dans Firestore")
     ap.add_argument("--user", action="store_true", help="choisir à nouveau qui révise")
+    ap.add_argument("--depuis", metavar="SAUVEGARDE", help="remet les cartes d'une sauvegarde (~/Documents/espanol-trainer-backups/…) que Firestore n'a plus ou a plus anciennes (--dry : compter)")
     ap.add_argument("--restaurer", action="store_true", help="remet dans Firestore les révisions du journal qu'une copie plus ancienne a écrasées (--dry : seulement compter)")
     ap.add_argument("--journal", action="store_true", help="jour par jour : réponses, cartes, nouvelles, taux du 1er coup, intervalles donnés, cartes à venir")
     ap.add_argument("--dico", nargs="?", const="", metavar="MOT", help="petit explorateur du Vocabulaire et de la Grammaire, qui démarre sur une recherche")
@@ -1341,6 +1369,8 @@ def main():
     USER = setup(args.user)
     if args.dico is not None:
         return explore(args.dico or None, lambda x: get_doc("users/%s/sources/%s" % (USER, x)).get("srs") or {})
+    if args.depuis:
+        return restore_backup(os.path.expanduser(args.depuis), args.dry)
     if args.restaurer:
         return restore(args.dry)
     if args.journal:
