@@ -6548,7 +6548,12 @@
             inp.autocomplete = "off"; inp.autocorrect = "off"; inp.spellcheck = false;
             box.append(inp); col.append(box); section.appendChild(col);
             var targets = blocTargets(card);
-            var right = function () { var v = squashWord(inp.value); return !!v && targets.some(function (t) { return squashWord(t) === v; }); };
+            // an article typed although the card has none (« la forme » for la forma, #283): fine for a noun
+            var right = function () {
+                var vs = [squashWord(inp.value)];
+                if (articleOptional(card)) vs.push(squashWord(withoutArticle(inp.value.trim())));
+                return !!vs[0] && targets.some(function (t) { return vs.indexOf(squashWord(t)) !== -1; });
+            };
             inp.addEventListener("input", function () {
                 inp.className = "wc-inp bloc-inp";
                 if (/\S\s/.test(inp.value)) inp._word = true; // a whole word, then a space

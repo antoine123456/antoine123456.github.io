@@ -1175,7 +1175,10 @@ def review(card, s, on_dump=None, on_add=None, on_stats=None, on_tab=None, on_pr
                 empties = 0
             continue  # Entrée alone doesn't use a try
         empties = 0
-        if squash(a) in right:
+        # an article typed although the card has none (« la forme » for la forma, #283): fine for a noun
+        noun = not card.get("rev") and any(x in ("nom", "nome") for x in card.get("tags") or [])
+        bare = re.sub(r"^(le|la|les|un|une|des|du|il|lo|i|gli|uno|una)\s+|^l['’]", "", a.strip(), flags=re.I)
+        if squash(a) in right or (noun and squash(bare) in right):
             # the same ratings as the app (#249, #261): the answer seen = À revoir; found with
             # effort (2 misses, far slower than usual) = Difficile; at once, on a card seen
             # before today = Facile; else Correct
