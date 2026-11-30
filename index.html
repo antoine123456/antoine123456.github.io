@@ -6760,7 +6760,7 @@
             inp.autocomplete = "off"; inp.autocorrect = "off"; inp.spellcheck = false;
             box.append(inp); col.append(box); section.appendChild(col);
             var targets = blocTargets(card);
-            // an article typed although the card has none (« la forme » for la forma, #283): fine for a noun
+            // an article typed although the card has none (« la forme » for la forma, #290): fine for a noun
             var right = function () {
                 var vs = [squashWord(inp.value)];
                 if (articleOptional(card)) vs.push(squashWord(withoutArticle(inp.value.trim())));
