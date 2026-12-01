@@ -36,13 +36,16 @@ import argparse
 import builtins
 import calendar
 import html
+import http.client
 import json
 import os
 import re
 import shutil
 import sys
+import threading
 import time
 import unicodedata
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -95,18 +98,62 @@ def to_fs(x):
     return {"mapValue": {"fields": {k: to_fs(y) for k, y in x.items()}}}
 
 
+# Connections kept open (#295): each request no longer pays for a new TLS handshake
+# (~0.1-0.3 s). Firestore's free plan counts document reads and writes, not
+# connections: keeping one open costs nothing there. Closed after IDLE seconds unused.
+IDLE = 60
+_POOL, _POOL_LOCK = [], threading.Lock()  # [(connection, last used)]
+HOST = urllib.parse.urlsplit(BASE).netloc
+
+
+def _close_idle():
+    while True:
+        time.sleep(10)
+        with _POOL_LOCK:
+            old = [c for c, t in _POOL if time.time() - t > IDLE]
+            _POOL[:] = [(c, t) for c, t in _POOL if time.time() - t <= IDLE]
+        for c in old:
+            c.close()
+
+
+threading.Thread(target=_close_idle, daemon=True).start()
+
+
 def fs(method, path, params=(), body=None):
     q = urllib.parse.urlencode([("key", API_KEY)] + list(params))
-    url = BASE + "/" + "/".join(urllib.parse.quote(p, safe="") for p in path.split("/")) + "?" + q
-    req = urllib.request.Request(url, method=method, headers={"Content-Type": "application/json"},
-                                 data=json.dumps(body).encode() if body is not None else None)
-    try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            return json.load(r)
-    except urllib.error.HTTPError as e:
-        if e.code == 404:
+    url = urllib.parse.urlsplit(BASE).path + "/" + "/".join(urllib.parse.quote(p, safe="") for p in path.split("/")) + "?" + q
+    data = json.dumps(body).encode() if body is not None else None
+    for attempt in (0, 1):  # a kept connection the server closed meanwhile: once more on a new one
+        with _POOL_LOCK:
+            conn = None
+            while _POOL and conn is None:
+                c, t = _POOL.pop()
+                if time.time() - t <= IDLE:
+                    conn = c
+                else:
+                    c.close()
+        fresh = conn is None
+        if fresh:
+            conn = http.client.HTTPSConnection(HOST, timeout=30)
+        try:
+            conn.request(method, url, body=data, headers={"Content-Type": "application/json"})
+            r = conn.getresponse()
+            raw = r.read()
+        except (http.client.HTTPException, OSError):
+            conn.close()
+            if fresh or attempt:
+                raise
+            continue
+        if r.getheader("Connection", "").lower() == "close":
+            conn.close()
+        else:
+            with _POOL_LOCK:
+                _POOL.append((conn, time.time()))
+        if r.status == 404:
             return None
-        raise
+        if r.status >= 400:
+            raise urllib.error.HTTPError(BASE + "/" + path, r.status, raw[:300].decode("utf-8", "replace"), r.headers, None)
+        return json.loads(raw or b"{}")
 
 
 def get_doc(path):
@@ -1507,6 +1554,43 @@ def main():
                     if not last:
                         return  # still offline: later
 
+        # Answers go to Firestore in the background (#295): the next card shows at once.
+        # unsaved = the outbox; a card answered again while its first answer is on its
+        # way stays there (only the answer sent is taken off), offline ones wait 5 s.
+        lock, kick, stop, bg = threading.Lock(), threading.Event(), threading.Event(), {"err": None}
+
+        def sender():
+            while not stop.is_set():
+                kick.wait(5)
+                kick.clear()
+                with lock:
+                    todo = [(k, srs.get(k, v)) for k, v in unsaved.items()]
+                for k, v in todo:
+                    try:
+                        save_review(sid, k, v, nc, args.dry)
+                    except Exception as e:
+                        bg["err"] = e
+                        break  # offline: all of it again in 5 s
+                    with lock:
+                        if srs.get(k, unsaved.get(k)) is v:
+                            unsaved.pop(k, None)
+                        if bg["err"]:
+                            bg["err"], bg["back"] = None, True
+
+        def send(cid, s):
+            with lock:
+                unsaved[cid] = s
+            kick.set()
+
+        def bg_news():
+            """What the sender has to say, printed between two cards (not while typing)."""
+            if bg.get("err") and not bg.get("told"):
+                bg["told"] = True
+                print(col(RED, "  ⚠ pas encore enregistré (%s) : nouvel essai en arrière-plan" % bg["err"]))
+            if bg.pop("back", False):
+                bg["told"] = False
+                print(col(DIM, "  ✓ enregistré après coup"))
+
         def keep_unsaved():
             """What Firestore didn't take stays on disk, sent at the next start (#276)."""
             cfg = load_cfg()
@@ -1523,6 +1607,8 @@ def main():
             print(col(DIM, "  ✓ %d réponse(s) d'une séance hors ligne envoyée(s)" % (len(kept) - len(unsaved))
                       + (", %d pas encore" % len(unsaved) if unsaved else "")))
             keep_unsaved()
+        th = threading.Thread(target=sender, daemon=True)
+        th.start()
         missed_at = {}  # card id → line count when its answer was shown (#242)
         prev = None  # the card just missed: « + » on the next one adds a meaning to it (#253)
 
@@ -1555,10 +1641,7 @@ def main():
             if srs.get(pid, {}).get("ms"):
                 s2["ms"] = srs[pid]["ms"]
             srs[pid] = s2
-            try:
-                save_review(sid, pid, s2, nc, args.dry)
-            except Exception as e:
-                print(col(RED, "  ⚠ pas enregistré : %s" % e))
+            send(pid, s2)
             queue[:] = [c for c in queue if str(c["id"]) != pid]  # no more « à repasser » for it
             if req2:
                 queue.insert(min(len(queue), req2), pc)
@@ -1621,13 +1704,8 @@ def main():
             srs[cid] = s
             if was_new:
                 nc["count"] += 1
-            try:
-                save_review(sid, cid, s, nc, args.dry)
-                unsaved.pop(cid, None)
-            except Exception as e:  # keep going; it is tried again after the next cards (#264)
-                unsaved[cid] = s
-                print(col(RED, "  ⚠ pas encore enregistré (%s) : nouvel essai plus tard" % e))
-            retry_unsaved()
+            send(cid, s)  # in the background (#295); offline: tried again every 5 s (#264)
+            bg_news()
             done += 1
             seen_ids.add(cid)
             # its other direction, if still to come today, waits until tomorrow (#269)
@@ -1645,6 +1723,9 @@ def main():
                     print(counts_line(queue, srs))
         mins = active / 60  # not the wall clock: a session left open doesn't count (#261)
         print()
+        stop.set()
+        kick.set()
+        th.join(35)  # the answer on its way
         for _ in range(3):  # last tries before leaving (#264)
             if not unsaved:
                 break
