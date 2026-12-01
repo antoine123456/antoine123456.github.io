@@ -114,6 +114,40 @@ def get_doc(path):
     return from_fs({"mapValue": d}) if d else {}
 
 
+CACHE = os.path.join(os.path.dirname(CONFIG), "cache")
+LOADED = {}  # sid → how its doc came: "copie locale à jour" or "téléchargé (1.2 s)" (#294)
+
+
+def get_source(sid):
+    """users/<user>/sources/<sid>, from a copy on disk when Firestore's updateTime
+    says it has not changed (#294): asking for the time alone takes ~0.1 s, the
+    whole doc (srs of every card) 0.3 to 15 s. Read only: nothing is written to
+    Firestore, and a doc changed anywhere (app, phone, here) is downloaded again."""
+    path = os.path.join(CACHE, "%s-%s.json" % (USER, sid))
+    t0 = time.time()
+    try:
+        cached = json.load(open(path, encoding="utf-8"))
+    except Exception:
+        cached = None
+    if cached:
+        head = fs("GET", "users/%s/sources/%s" % (USER, sid), [("mask.fieldPaths", "newCount")])
+        if head and head.get("updateTime") == cached.get("updateTime"):
+            LOADED[sid] = "copie locale à jour (%.1f s)" % (time.time() - t0)
+            return from_fs({"mapValue": cached["doc"]})
+    d = fs("GET", "users/%s/sources/%s" % (USER, sid))
+    LOADED[sid] = "téléchargé (%.1f s)" % (time.time() - t0)
+    if not d:
+        return {}
+    try:
+        os.makedirs(CACHE, exist_ok=True)
+        with open(path + ".tmp", "w", encoding="utf-8") as f:
+            json.dump({"updateTime": d.get("updateTime"), "doc": d}, f, ensure_ascii=False, separators=(",", ":"))
+        os.replace(path + ".tmp", path)
+    except Exception:
+        pass
+    return from_fs({"mapValue": d})
+
+
 def field_path(*parts):
     """srs.`1100000000011` — card ids are digits, quoted to be safe."""
     return ".".join(p if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", p)
@@ -650,7 +684,7 @@ def last_reviewed(sources):
 
     def latest(src):
         try:
-            srs = get_doc("users/%s/sources/%s" % (USER, src["id"])).get("srs") or {}
+            srs = get_source(src["id"]).get("srs") or {}
         except Exception:
             return 0, src["id"]
         return max(((v or {}).get("lastReview") or 0 for v in srs.values()), default=0), src["id"]
@@ -1368,7 +1402,7 @@ def main():
         return defi(args.defi)  # no progress involved: no user needed
     USER = setup(args.user)
     if args.dico is not None:
-        return explore(args.dico or None, lambda x: get_doc("users/%s/sources/%s" % (USER, x)).get("srs") or {})
+        return explore(args.dico or None, lambda x: get_source(x).get("srs") or {})
     if args.depuis:
         return restore_backup(os.path.expanduser(args.depuis), args.dry)
     if args.restaurer:
@@ -1376,12 +1410,12 @@ def main():
     if args.journal:
         print(journal())
         try:
-            print(col(DIM, due_ahead(get_doc("users/%s/sources/vocabulaire" % USER).get("srs") or {})))
+            print(col(DIM, due_ahead(get_source("vocabulaire").get("srs") or {})))
         except Exception:
             pass
         return
     if args.voir:
-        return print(look(args.voir, lambda x: get_doc("users/%s/sources/%s" % (USER, x)).get("srs") or {}))
+        return print(look(args.voir, lambda x: get_source(x).get("srs") or {}))
 
     user = get_doc("users/" + USER)
     sources = [s for s in user.get("sources") or [] if s.get("id") != "test-transitions"]
@@ -1421,7 +1455,7 @@ def main():
         save_cfg(cfg)
 
         sid = src["id"]
-        meta = get_doc("users/%s/sources/%s" % (USER, sid))
+        meta = get_source(sid)
         srs = meta.get("srs") or {}
         # answers kept on disk when Firestore was out of reach (#276): the newer ones win
         kept = {k: v for k, v in (((load_cfg().get("unsaved") or {}).get(USER) or {}).get(sid) or {}).items()
@@ -1444,6 +1478,8 @@ def main():
         n_new = sum(1 for c in queue if str(c["id"]) not in srs or srs[str(c["id"])].get("state") == "new")
         print(col(BOLD, "%s" % src["name"]) + col(DIM, " — %d à revoir, %d nouvelles%s" % (
             len(queue) - n_new, n_new, " (essai : rien n'est écrit)" if args.dry else "")) + col(DIM, "  · info = aide"))
+        if sid in LOADED:
+            print(col(DIM, "  données : " + LOADED[sid]))
         if not queue:
             for k in list(kept):  # answers kept from an offline session (#276): sent all the same
                 try:
@@ -1572,7 +1608,7 @@ def main():
                        on_add=(lambda text: add_answer(sid, card, text, edits, args.dry)) if card.get("es") else None,
                        on_prev=add_to_prev if prev else None,
                        on_log=lambda: log_today(sid),
-                       on_look=lambda x: srs if x == sid else (get_doc("users/%s/sources/%s" % (USER, x)).get("srs") or {}))
+                       on_look=lambda x: srs if x == sid else (get_source(x).get("srs") or {}))
             if q is None:
                 stopped = True
                 break
