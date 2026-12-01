@@ -107,6 +107,10 @@ ankiterm --user                   # la première fois : ton nom d'utilisateur de
 
 Les paquets viennent des fichiers du dépôt (`vocabulaire.json`, `grammaire.json`…)
 et du cloud pour les tiens. La progression est lue et écrite dans le même
-Firestore que l'app.
+Firestore que l'app. Une copie de chaque paquet reste sur le disque
+(`~/.config/espanol-trainer/cache/`) : au démarrage, ankiterm demande seulement à
+Firestore si le paquet a changé (0,1 s) et ne le télécharge que dans ce cas. La ligne
+« données : » sous le titre dit d'où il vient : « copie locale à jour » ou
+« téléchargé (2.3 s) ».
 
 Le détail technique est dans le [README](../README.md#terminal-trainer-trainerpy).

@@ -87,6 +87,9 @@ PAREN = {
     # the endings of a tense before its verbs (#292, add_terminaisons.py)
     "comme hablar": "come hablar",
     "comme comer, vivir": "come comer, vivir",
+    "comme comer": "come comer",
+    "comme vivir": "come vivir",
+    "sur l'infinitif, comme hablar, comer, vivir": "sull'infinito, come hablar, comer, vivir",
 }
 # Cards added to grammaire.json after the first build (deber, #155): their own
 # ids, after all the others, so that no card already here changes id.
