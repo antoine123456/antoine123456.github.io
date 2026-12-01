@@ -113,4 +113,11 @@ Firestore si le paquet a changé (0,1 s) et ne le télécharge que dans ce cas. 
 « données : » sous le titre dit d'où il vient : « copie locale à jour » ou
 « téléchargé (2.3 s) ».
 
+Chaque réponse part vers Firestore en arrière-plan : la carte suivante s'affiche tout
+de suite. Sans réseau, l'envoi est réessayé toutes les 5 s ; en quittant, ankiterm
+attend ce qui est en route, et garde sur le disque ce qui n'est pas passé. La
+connexion reste ouverte pendant la séance (plus rapide) et se ferme après 60 s
+sans requête ; le plan gratuit de Firestore compte les lectures et les écritures,
+pas les connexions.
+
 Le détail technique est dans le [README](../README.md#terminal-trainer-trainerpy).
