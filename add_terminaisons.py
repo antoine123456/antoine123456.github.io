@@ -2,7 +2,7 @@
 """
 add_terminaisons.py — Grammaire : les terminaisons d'un temps d'abord, les verbes ensuite (#292).
 
-Pour chaque temps (passé simple, présent, futur), une carte par groupe (-ar, -er / -ir) et par personne : « -ar ·
+Pour chaque temps (passé simple, présent, futur, conditionnel), une carte par groupe (-ar, -er / -ir) et par personne : « -ar ·
 passé simple · nosotros » → amos. Les cartes de verbes de ce temps attendent que
 ces terminaisons soient apprises (card.pre + card.preReview : en révision, pas
 seulement vues) : un verbe régulier les terminaisons de son groupe, un verbe
@@ -41,6 +41,9 @@ TENSES = {
     "futuro": ("futur", "etape4", {
         "-ar / -er / -ir": ("sur l'infinitif, comme hablar, comer, vivir", ["é", "ás", "á", "emos", "éis", "án"]),
     }, lambda verb: ["-ar / -er / -ir"]),  # the same six for every verb, on the infinitive or its short stem
+    "condicional": ("conditionnel", "etape3", {
+        "-ar / -er / -ir": ("sur l'infinitif, comme hablar, comer, vivir", ["ía", "ías", "ía", "íamos", "íais", "ían"]),
+    }, lambda verb: ["-ar / -er / -ir"]),  # as the futur: the same six, on the infinitive or the futur's stem (tendr-)
 }
 PREFIX = "17915"
 

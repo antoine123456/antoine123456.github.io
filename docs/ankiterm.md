@@ -67,6 +67,16 @@ vérifié dans le Vocabulaire et son sens s'affiche ; le record de chaque tag es
 gardé, et à la fin les mots les plus fréquents que tu n'as pas cités sont proposés.
 `ankiterm --defi` seul affiche la liste des tags.
 
+## La séance personnalisée
+
+`ankiterm Grammaire --tag terminaison` : toutes les cartes qui ont ce tag — ici les
+42 terminaisons du présent, du futur, du passé simple et du conditionnel —, dues
+ou non, nouvelles ou encore verrouillées, dans un ordre mélangé. Plusieurs tags
+séparés par des virgules : les cartes qui les ont tous (`--tag terminaison,futuro`).
+Les cartes nouvelles et celles du jour sont notées et enregistrées comme d'habitude ;
+une carte apprise qui n'est pas encore due sert d'entraînement : rien n'est écrit,
+et ratée, elle revient trois cartes plus loin.
+
 ## Le journal
 
 `ankiterm --journal` : jour par jour, pour vérifier l'algorithme — réponses,
@@ -84,6 +94,7 @@ ankiterm --dico                   # chercher un mot dans le Vocabulaire et la Gr
 ankiterm Vocabulaire              # un bout du nom du paquet
 ankiterm Grammaire -d Conjugaison # seulement les sous-paquets qui contiennent « Conjugaison »
 ankiterm Vocabulaire -n 10        # 10 nouvelles cartes (sinon : le réglage ⚙ de l'app)
+ankiterm Grammaire --tag terminaison   # séance personnalisée : toutes les terminaisons
 ankiterm Vocabulaire --dry        # essai : rien n'est enregistré
 ankiterm --user                   # choisir à nouveau qui révise
 ```
