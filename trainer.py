@@ -833,6 +833,21 @@ def build_queue(by, names, srs, flagged, deck_name, new_left, sid):
     return bury_twins(due + new, srs, twins(cards))
 
 
+def tag_queue(by, srs, flagged, tags, sid):
+    """--tag (#296): a custom session — every card bearing all these tags, due or not,
+    new or locked; shuffled (the same order all day)."""
+    want = {t.strip().lower() for t in tags.split(",") if t.strip()}
+    cards = [c for d in by for c in by[d] if str(c.get("id")) not in flagged
+             and want <= {str(t).lower() for t in c.get("tags") or []}]
+    cards.sort(key=lambda c: str(c["id"]))
+    return seeded_shuffle(cards, day_seed(sid + "|tag|" + ",".join(sorted(want))))
+
+
+def early(s):
+    """A card learnt and not due yet: in a --tag session it is practice, nothing is written."""
+    return bool(s) and s.get("state") == "review" and s.get("due", 0) > TODAY
+
+
 def ind(t):
     """Indented by two spaces, every line: the question reads whole, away from the edge."""
     return "\n".join("  " + l for l in str(t).split("\n"))
@@ -1443,6 +1458,8 @@ def main():
     ap.add_argument("--voir", metavar="MOT", help="les détails d'un mot : sens, exemple, ≠, verbe d'une forme (veo → ver), où il en est")
     ap.add_argument("--defi", nargs="?", const="", metavar="TAG",
                     help="défi : en une minute, le plus de mots espagnols de ce tag (verbe, adjectif…)")
+    ap.add_argument("--tag", metavar="TAGS", help="séance personnalisée : toutes les cartes qui ont ces tags (séparés par des virgules : tous), "
+                    "dues ou non ; les nouvelles et les dues sont enregistrées, les autres = entraînement")
     args = ap.parse_args()
     global USER
     if args.defi is not None:
@@ -1519,12 +1536,18 @@ def main():
                     if str(c.get("id")) == cid:
                         c.update((e or {}).get("f") or {})
         deck_name = study_deck(names, args.sub)
-        queue = build_queue(by, names, srs, flagged, deck_name, new_left(args.new, nc["count"]), sid)
+        if args.tag:  # custom session (#296)
+            queue = tag_queue(by, srs, flagged, args.tag, sid)
+        else:
+            queue = build_queue(by, names, srs, flagged, deck_name, new_left(args.new, nc["count"]), sid)
         twin = twins(queue)  # each card and its other direction (#269)
         queue = [c for c in queue if front_of(c)]  # a picture alone can't be shown here (after the draw: same order)
         n_new = sum(1 for c in queue if str(c["id"]) not in srs or srs[str(c["id"])].get("state") == "new")
-        print(col(BOLD, "%s" % src["name"]) + col(DIM, " — %d à revoir, %d nouvelles%s" % (
-            len(queue) - n_new, n_new, " (essai : rien n'est écrit)" if args.dry else "")) + col(DIM, "  · info = aide"))
+        n_early = sum(1 for c in queue if early(srs.get(str(c["id"])))) if args.tag else 0
+        print(col(BOLD, "%s" % src["name"]) + col(DIM, " — %s%d à revoir, %d nouvelles%s%s" % (
+            "tag « %s » : " % args.tag if args.tag else "", len(queue) - n_new - n_early, n_new,
+            ", %d pas encore dues (entraînement, pas enregistrées)" % n_early if n_early else "",
+            " (essai : rien n'est écrit)" if args.dry else "")) + col(DIM, "  · info = aide"))
         if sid in LOADED:
             print(col(DIM, "  données : " + LOADED[sid]))
         if not queue:
@@ -1538,7 +1561,7 @@ def main():
                 ((cfg.get("unsaved") or {}).get(USER) or {}).pop(sid, None)
                 save_cfg(cfg)
             if not auto:
-                print("Rien à réviser aujourd'hui 🎉")
+                print("Aucune carte avec le tag « %s »." % args.tag if args.tag else "Rien à réviser aujourd'hui 🎉")
             return "empty"
 
         done, t_start, stopped = 0, time.time(), False
@@ -1696,6 +1719,14 @@ def main():
                 stopped = True
                 break
             active += SPENT
+            if args.tag and early(before):  # --tag: not due yet, practice only (#296)
+                done += 1
+                seen_ids.add(cid)
+                if q == 1:
+                    missed_at[cid] = LINES
+                    answer_at[akey(card)] = LINES
+                    queue.insert(min(len(queue), 3), card)
+                continue
             was_new = before is None or before.get("state") == "new"
             s, requeue = apply_rating(before or default_srs(), q)
             s["lastReview"] = int(time.time() * 1000)  # the most recent review wins in the app's merge
@@ -1750,7 +1781,7 @@ def main():
         if results[-1] == "quit":
             return
     if auto and all(r == "empty" for r in results):
-        print("Rien à réviser aujourd'hui 🎉")
+        print("Aucune carte avec le tag « %s »." % args.tag if args.tag else "Rien à réviser aujourd'hui 🎉")
 
 
 if __name__ == "__main__":
