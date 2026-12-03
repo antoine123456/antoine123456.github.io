@@ -1,19 +1,48 @@
 # Anki Trainer
 
-Fill-in-the-blank study app for Anki decks: pre-process a `.apkg` export into JSON, import it in the browser, and type out each word of the answer instead of just flipping the card. Scheduling models Anki's actual default algorithm (new → learning steps → review, lapses → relearning). Progress lives in the browser's `localStorage` — no account, no sync, nothing leaves the browser right now (see "Sync (planned)" below for why the Firestore backend already exists but isn't wired up to anything yet).
+Type-in study app for Anki decks: you type each word of the answer instead of just flipping the card. Scheduling models Anki's default algorithm (new → learning steps → review, lapses → relearning), and the rating is given for you from how the answer went.
+
+**Live at https://antoine123456.github.io/typeinanki/** — pick a name (no password), and progress is saved to Firestore after every card, so it follows you from the computer to the phone. The page works offline once opened (`sw.js`). Spanish decks for French and Italian speakers come bundled (vocabulary, grammar with conjugation, songs…); your own Anki decks can be imported as JSON.
+
+**`ankiterm`** reviews the same decks in a terminal, with the same progress and the same order of cards — start in the app, finish in the terminal ([docs/ankiterm.md](docs/ankiterm.md)):
+
+![ankiterm: a session of the endings of the présent, futur, passé simple and conditionnel](docs/ankiterm-demo.gif)
 
 ## Folder structure
 
 ```
 espanol-trainer/
-├── index.html         ← standalone study app (open in any browser, or via GitHub Pages)
-├── extract.py         ← CLI: converts a .apkg into JSON for the app (pip install anki recommended)
-├── sync_to_anki.py    ← CLI: one command pushes downloaded progress straight into your local Anki collection
-├── reimport_stats.py  ← CLI: writes progress made here back into a .apkg for re-import into real Anki
-├── default.json       ← bundled deck auto-loaded on first run if no source has been imported yet
-├── default_media/     ← its audio/image files
-├── add_card.py        ← console tool: adds one word pair to the shared "perso" deck (see below)
-├── enrich_es.py       ← builds enrich_es.json: example sentence (from the deck's own sentence cards) + word class for the Spanish cards' « rendu complet » — re-run when default.json changes
+├── index.html           ← the whole app, one file (open it in a browser, or via GitHub Pages)
+├── sw.js                ← service worker: the app, the decks and the media already loaded, offline (#276)
+├── trainer.py           ← ankiterm, the terminal version (standard library only)
+├── docs/                ← ankiterm.md (the terminal's presentation), ankiterm-demo.gif, demo/ (scripts that make the GIF)
+│
+│   bundled decks (loaded by the app on first run, progress synced per user)
+├── default.json         ← 🇪🇸 Espagnol: the Memrise course, 7 stages, both ways, + 📝 perso (default_media/: SpanishDict sounds)
+├── vocabulaire.json     ← Vocabulaire espagnol: ~7 400 cards, one word each, by frequency (build_vocab.py, build_vocab_pro.py)
+├── grammaire.json       ← Grammaire: Conjugaison + Règles, in stages (add_terminaisons.py adds the endings)
+├── vocabolario.json     ← the Vocabulaire for Italian speakers
+├── grammatica.json      ← the Grammaire for Italian speakers (build_grammatica.py)
+├── songs.json           ← 🎵 Chansons (lyrics view)
+├── partition.json       ← 🎼 Partition: reading notes (build_partition.py)
+├── helmholtz.json       ← 🌊 Helmholtz: physics formulas (build_helmholtz.py)
+├── arbres.json, demo_riche.json, guide.json   ← trees, a demo of rich cards, 🎓 Mode d'emploi
+│
+│   Anki round trip
+├── extract.py           ← a .apkg (or your Anki collection) → JSON for the app (pip install anki recommended)
+├── sync_to_anki.py      ← progress downloaded from the app → straight into your local Anki collection
+├── reimport_stats.py    ← progress → a .apkg to re-import into Anki
+├── add_card.py          ← console tool: one word pair into the 📝 perso deck of default.json (see below)
+│
+│   card content helpers
+├── enrich_es.py         ← example sentence + word class for the « rendu complet » (enrich_es.json)
+├── confusables.py       ← the ≠ notes: words that get mixed up (todavía / siempre…)
+├── senses.py          ← how a meaning splits into the words to type (« il est; elle est »)
+├── tag_vocab.py       ← word class and theme tags of the Vocabulaire (🔍 🏷 filter)
+├── img_themes.py      ← pictures for animals, body parts, objects of the Vocabulaire
+├── apercu.js            ← phone screenshots (iPhone 14 in Playwright, light / dark)
+├── tags_snippets.py     ← the tags of idee.md → VS Code snippets
+├── idee.md              ← ideas and plan, shown as a board by kanban-terminal
 └── README.md
 ```
 
@@ -146,26 +175,21 @@ domain, so the data saved in the browser carried over.
 
 ---
 
-## Sync (planned)
+## Sync (Firestore)
 
-There's no sync right now — `localStorage` is the only place progress lives, same as the app worked before any of this. Two identity models were tried and both set aside for now:
+The deployed app (branch `firebase-debug`, see above) asks **who is studying**: a name from the list, or « ＋ nouveau nom… ». There is no password: the name is the Firestore document id, `users/<name>`. The Firestore rules let anyone who knows the project read and write `users/…`, which is fine for a few people testing it; real sign-in (Google, kept on the `auth` branch) is #9. `?fantome` opens a ghost user, absent from the list, for testing sync without touching real data.
 
-- **Google sign-in** — works, but was parked to avoid dealing with Firebase Auth setup (Authorized domains, OAuth consent screen) right away. Kept intact on a separate branch, **`auth`**, exactly as it was built — this is the intended eventual path.
-- **A plain name-picking dropdown** (no real auth, just a picked name mapped to a Firestore id) — built as a quicker stand-in, then abandoned: without real authentication behind it, every new person needed a manual Firestore-rules edit to actually get working sync, which didn't seem worth it over just waiting for Google sign-in.
-
-What's left in place on purpose: a Firestore database already exists for this project (`type-in-anki`), and `index.html` still initializes `firebase.firestore()` and carries the full push/merge sync engine (`scheduleSync`, `fetchAndMergeFromFirestore`, chunking, etc.) — all of it dormant, since nothing ever sets `fbUser` anymore. The `users/{uid}` schema below is written to assume a real Firebase Auth `uid`, so switching back to the `auth` branch (or merging its sign-in code back into this one) drops straight into a working sync with no schema migration needed. Nothing has ever been written to it under this scheme, so there's nothing to migrate away from either.
-
-### Data layout (dormant, ready for when sign-in returns)
+Progress is pushed after each card (and when the network comes back); another device gets it when it loads. Since #279 the app never sends an older review over a newer one: before each sync it reads the cloud, keeps each card's most recent review (`lastReview`), and sends only the cards it holds newer. Only those cards are sent, merged into the stored map — never an empty or whole map over it (#281); the terminal writes one card's field at a time. The ⚙ settings and the 💤 decks follow too; the most recent change wins.
 
 ```
-users/{uid}                              { sources: [...meta], theme, updatedAt }
-users/{uid}/sources/{sourceId}           { srs, newCount, flagged, updatedAt }
-users/{uid}/sources/{sourceId}/cardChunks/{n}   { data, index, total }   (user-imported decks only)
+users/{name}                                  { sources: [...meta], settings, asleep, theme, updatedAt }
+users/{name}/sources/{sourceId}               { srs: {cardId: …}, newCount, flagged, edits, updatedAt }
+users/{name}/sources/{sourceId}/cardChunks/{n}   { data, index, total }   (decks made or imported in the app only)
 ```
 
-The bundled `default.json` deck's card *content* is never duplicated into Firestore (it's already static), only its progress (`srs`/`newCount`/`flagged`) — under the fixed source id `"default"` so it matches across devices. User-imported decks' card content is chunked (each doc kept well under Firestore's 1 MiB limit) since it isn't available anywhere else in the cloud.
+The card *content* of the bundled decks is never copied into Firestore (it's in the repo), only its progress, under a fixed source id (`default`, `vocabulaire`, `grammaire`…) that matches on every device and in the terminal. Decks imported or made in the app (📝 Vocabulaire perso) have their cards stored too, in chunks well under Firestore's 1 MiB per document; a deck made on two devices is merged card by card (#233).
 
-The first time someone signs in: if the cloud has nothing yet, their local data is uploaded as-is. If both sides have data, they're merged — per-card SRS keeps whichever side was reviewed more recently (`lastReview` timestamp), flagged cards are unioned — and a timestamped backup of pre-merge local data is saved under a separate `localStorage` key first. On sign-out, the local copy of *that account's* data is cleared (so a shared computer doesn't leak it to the next person); nothing in the cloud is touched. (See the `auth` branch for the actual sign-in/sign-out UI this pairs with — the setup steps, Firestore rules, etc. live in its own README.)
+Before any change made by hand to the data, a full copy goes to `~/Documents/espanol-trainer-backups/`; `ankiterm --depuis <copy>` puts back the cards a copy holds that Firestore lacks or holds older, and `ankiterm --restaurer` replays the terminal's log.
 
 ---
 
@@ -176,11 +200,10 @@ line from stdin, translate each with [`translate-shell`](https://github.com/soim
 (the `trans` CLI), and add the pair as a flashcard — without touching Anki or
 re-running `extract.py`. `cuatroloop` translates ES→FR, `tresloop` FR→ES.
 
-Each word goes into the `perso` sub-deck inside `default.json` — the same
-deck everyone who loads the site gets, since there's no per-person account
-system right now (see "Sync (planned)" above). Once real sign-in is back,
-this can move to a per-user deck in Firestore instead; for now it's one
-shared deck, same as this app worked originally.
+Each word goes into the `perso` sub-deck inside `default.json` — a bundled
+deck, so everyone who loads the site gets it. For words of your own, use
+**＋** (or F9 during a review) in the app instead: they go into 📝 Vocabulaire
+perso, stored under your name and synced between devices (#233).
 
 ### Install
 
@@ -211,7 +234,9 @@ either side of the pair) are silently skipped instead of duplicated.
 
 ## Terminal trainer (`trainer.py`)
 
-A presentation, with a sample session: [docs/ankiterm.md](docs/ankiterm.md).
+A presentation, with a sample session: [docs/ankiterm.md](docs/ankiterm.md). The demo GIF
+is a real `--dry` session recorded in a pseudo-terminal and drawn frame by frame
+(`docs/demo/record.py`, then `render.py`; needs `pip install pyte pillow`).
 
 A minimalist version of the app in the terminal (#215): the front of the
 card, you type the back. It has no sound and no pictures (a card with only a
@@ -368,7 +393,6 @@ python3 build_partition.py
 ```
 
 ## Future work
-> can you put that to "project", separate in so-called "ui","machanic","learning" various themes, yeah as you said (keep the readme clean from my ai comments, don't push the comments)
 - **Lighter reveal for typed-correct words.** When a card is completed by typing alone (no reveal used), consider only highlighting the rectangle around each solved word instead of the current display — mirrors how little real Anki shows you when you already knew the answer.
 - **Connect directly to Anki via its API?** AnkiConnect (a well-known Anki add-on) exposes a local HTTP API for reading/writing a real, running Anki collection — worth a look as an alternative to the `extract.py`/`.apkg` round-trip for some workflows.
 - **Other languages (Chinese) — parked on the `chinois` branch.** The Refold Mandarin deck needs more than this app does today: its note type's CSS leaks into the page and its fonts get overridden (fix: render cards in a Shadow DOM), and the generic "type the whole back" rule would ask for hanzi + pinyin + meaning + sentence (fix: a per-note-type field to type, the pinyin here). The branch holds an untested first pass; not merged since bundling that deck's media isn't wanted until decks can be uploaded to a server.

@@ -6,7 +6,10 @@ révisée ici ne revient pas là-bas. Les cartes du jour viennent dans le même
 ordre, donc on peut commencer une séance dans le terminal et la finir sur le
 téléphone.
 
-![Une séance dans le terminal](ankiterm-seance.svg)
+![Une séance dans le terminal : les terminaisons du présent, du futur, du passé simple et du conditionnel](ankiterm-demo.gif)
+
+Une vraie séance, à sec (`--dry`) : une réponse juste, une erreur puis la bonne, le tableau
+(`tab`), ce qui reste (`:s`), puis `q`. Elle est refaite par `docs/demo/record.py` et `render.py`.
 
 ## Une séance
 
