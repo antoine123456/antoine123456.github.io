@@ -3430,7 +3430,7 @@
                 var total;
                 try { total = importDeckData(data, file.name.replace(/\.json$/, "")); }
                 catch (err) { toast("Import impossible : " + err.message); return; }
-                if (total == null) { toast("Format invalide — utilisez extract_apkg.py"); return; }
+                if (total == null) { toast("Format invalide — utilisez scripts/extract.py"); return; }
                 toast("✓ " + total + " cartes importées (" + data.decks.length + " deck(s))");
                 renderHome();
             };
@@ -4680,7 +4680,7 @@
             if (FULL_DECKS && !decksReady) { el.innerHTML = '<div class="h-empty">Chargement des paquets…</div>'; return; }
             if (!sources.length && !FULL_DECKS) { el.innerHTML = '<div class="h-empty">Aucun paquet pour l\'instant.</div>'; return; }
             if (!sources.length) {
-                el.innerHTML = '<div class="h-empty">Aucun deck importé.<br>Pré-traitez votre .apkg avec <code>extract_apkg.py</code> puis importez le JSON.</div>';
+                el.innerHTML = '<div class="h-empty">Aucun deck importé.<br>Pré-traitez votre .apkg avec <code>scripts/extract.py</code> puis importez le JSON.</div>';
                 return;
             }
 

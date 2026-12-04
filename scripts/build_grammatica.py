@@ -10,14 +10,14 @@ gardées : le tableau de conjugaison (F1 maintenu) et les étapes 🔒 marchent
 pareil. La progression enregistrée dans grammaire.json n'est pas reprise.
 
 Usage :
-    python3 build_grammatica.py      → grammatica.json
+    python3 scripts/build_grammatica.py      → grammatica.json
 Un texte français resté sans traduction arrête le script (à ajouter ci-dessous).
 """
 import json
 import os
 import re
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # the repo: this file is in scripts/
 ID_BASE = 1_102_000_000_000  # ids dans le passé, hors des autres paquets (cf. build_vocab.py)
 
 DECKS = {"🇪🇸 Espagnol::Grammaire::Conjugaison": "🇪🇸 Spagnolo::Grammatica::Coniugazione",

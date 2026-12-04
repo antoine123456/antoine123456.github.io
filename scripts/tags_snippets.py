@@ -15,7 +15,7 @@ writes .vscode/markdown.code-snippets: typing « @v » (or « v1 ») in a
 Markdown file then offers @v1 with its description. No Claude, no package:
 run it from VS Code — F1 → « Tasks: Run Task » → « Tags → snippets » — or:
 
-    python3 tags_snippets.py [idee.md]
+    python3 scripts/tags_snippets.py [idee.md]
 
 It also lists the tags used in the file but missing from the table.
 """
@@ -24,7 +24,7 @@ import os
 import re
 import sys
 
-HERE = os.path.dirname(os.path.realpath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))  # the repo: this file is in scripts/
 ROW = re.compile(r"^\|\s*(@[\w\-À-ÿ]+)\s*\|\s*(.*?)\s*\|\s*$")
 USED = re.compile(r"(?<![\w@])@([\w\-À-ÿ]+)")
 

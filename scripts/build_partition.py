@@ -8,9 +8,10 @@ the one before is learnt, like the other bundled decks.
 
 Clef and accidental outlines come from GNU FreeSerif (GPL with the font
 exception: embedding glyphs in a document is allowed). Run:
-    python3 build_partition.py            (needs fonttools)
+    python3 scripts/build_partition.py            (needs fonttools)
 """
 import json
+import os
 from fontTools.ttLib import TTFont
 from fontTools.pens.svgPathPen import SVGPathPen
 
@@ -162,6 +163,6 @@ def build():
 
 if __name__ == "__main__":
     data = build()
-    with open("partition.json", "w", encoding="utf-8") as f:
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "partition.json"), "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
     print(sum(len(d["cards"]) for d in data["decks"]), "cartes,", len(data["decks"]), "niveaux")

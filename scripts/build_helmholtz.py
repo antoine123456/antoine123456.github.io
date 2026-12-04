@@ -14,7 +14,7 @@ Sorties :
                            l'appli, pour ankisync) — il faut le paquet 'anki'
 
 Usage :
-    trainervenv/bin/python build_helmholtz.py
+    trainervenv/bin/python scripts/build_helmholtz.py
 Convention : dépendance en temps e^(−iωt), donc onde sortante e^(+ikr).
 """
 import html
@@ -23,7 +23,7 @@ import math
 import os
 import re
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # the repo: this file is in scripts/
 MEDIA_DIR = "helmholtz_media"
 MEDIA = os.path.join(HERE, MEDIA_DIR)
 DECK = "🌊 Helmholtz"

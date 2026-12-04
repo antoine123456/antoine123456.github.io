@@ -7,9 +7,9 @@ manuel : au prochain lancement d'Anki, une synchro normale envoie le tout
 sur AnkiWeb.
 
 Usage (Anki doit être FERMÉ) :
-    python sync_to_anki.py                  # tous les *_stats*.json de ~/Downloads
-    python sync_to_anki.py stats.json ...   # fichiers précis
-    python sync_to_anki.py --dry-run        # montre ce qui changerait, n'écrit rien
+    python scripts/sync_to_anki.py                  # tous les *_stats*.json de ~/Downloads
+    python scripts/sync_to_anki.py stats.json ...   # fichiers précis
+    python scripts/sync_to_anki.py --dry-run        # montre ce qui changerait, n'écrit rien
 
 Règles :
 - Seules les cartes réellement étudiées dans Anki Trainer (champ
@@ -47,7 +47,8 @@ import time
 
 ANKI_BASE = os.path.expanduser("~/Library/Application Support/Anki2")
 REVLOG_MANUAL = 4
-DEFAULT_JSON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "default.json")
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # the repo: this file is in scripts/
+DEFAULT_JSON = os.path.join(REPO, "default.json")
 
 
 def find_collection(profile):
@@ -224,7 +225,7 @@ def load_flagged(paths):
     # fixed.json (#200): cards fixed since they were marked — the mark is
     # dropped if it is older than the fix (an export made before it still
     # lists them); marked again afterwards ({"at": ms} later), it stays.
-    fixed_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixed.json")
+    fixed_path = os.path.join(REPO, "fixed.json")
     if os.path.exists(fixed_path):
         from datetime import datetime
         with open(fixed_path, encoding="utf-8") as f:
@@ -269,7 +270,7 @@ def place_vocab_levels(col, dry_run):
     chaque carte va dans le sous-paquet de son niveau, d'après
     vocabulaire.json (les cartes importées avant les niveaux étaient toutes
     dans le paquet parent). Renvoie le nombre de cartes déplacées."""
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vocabulaire.json")
+    path = os.path.join(REPO, "vocabulaire.json")
     if not os.path.exists(path):
         return 0
     with open(path, encoding="utf-8") as f:

@@ -14,13 +14,13 @@ terminaisons commencent par 17915 (build_grammatica.py leur donne leurs propres 
 italiens, sans décaler les autres).
 
 Usage :
-    python3 add_terminaisons.py          → grammaire.json
-    python3 build_grammatica.py          → grammatica.json (l'italien)
+    python3 scripts/add_terminaisons.py          → grammaire.json
+    python3 scripts/build_grammatica.py          → grammatica.json (l'italien)
 """
 import json
 import os
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # the repo: this file is in scripts/
 PATH = os.path.join(HERE, "grammaire.json")
 PERSONS = ["yo", "tú", "él / ella / usted", "nosotros", "vosotros", "ellos / ellas / ustedes"]
 # tense tag → (its name on the cards, its stage, {group: (example verbs, endings)}, a verb's groups)

@@ -6,7 +6,7 @@ du deck .apkg d'origine, pour la réimporter ensuite dans le vrai Anki.
 
 Usage :
     pip install anki
-    python reimport_stats.py mon_deck.apkg stats.json --out mon_deck_maj.apkg
+    python scripts/reimport_stats.py mon_deck.apkg stats.json --out mon_deck_maj.apkg
 
 Puis dans Anki : Fichier → Importer → mon_deck_maj.apkg (les cartes
 existantes, identifiées par leur id, seront mises à jour).

@@ -90,11 +90,11 @@ while alive and step < len(PLAN):
         wrong = ans[:k] + m[ans[k]] + ans[k + 1:] if k is not None else (ans or "") + "s"
         type_(wrong); wait_idle(); type_(ans or "?")
     elif act == "tab":
-        type_("tab"); wait_idle(1.2); time.sleep(1.5); type_(ans or "?")
+        type_(":t"); wait_idle(1.2); time.sleep(1.5); type_(ans or "?")
     elif act == "stats":
         type_(":s"); wait_idle(); type_(ans or "?")
     elif act == "q":
-        type_("q")
+        type_(":q")
     alive = wait_idle()
 time.sleep(0.3); pump(1)
 json.dump({"cols": COLS, "rows": ROWS, "events": events}, open(OUT, "w"), ensure_ascii=False)

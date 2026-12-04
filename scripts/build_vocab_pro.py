@@ -14,7 +14,7 @@ d'exemple écrite pour lui (lue par la voix du navigateur) — vocab_pro.tsv.
 Ce ne sont pas un paquet à part : build_vocab.py les range dans les niveaux
 du Vocabulaire (et du Vocabolario) selon leur fréquence, avec leurs propres
 ids (rang × 100). Lancer build_vocab.py ; ce script seul vérifie la liste :
-    python3 build_vocab_pro.py
+    python3 scripts/build_vocab_pro.py
 """
 import html
 import json
@@ -22,8 +22,9 @@ import os
 import re
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
+SCRIPTS = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(SCRIPTS)  # the repo: this file is in scripts/
+sys.path.insert(0, SCRIPTS)
 from build_vocab import typed_meanings, words_to_type  # noqa: E402
 
 STEPS = [1000, 2000, 3000, 5000, 10000]
@@ -47,7 +48,7 @@ def step_of(rank):
 
 def rows():
     out = []
-    with open(os.path.join(HERE, "vocab_pro.tsv"), encoding="utf-8") as f:
+    with open(os.path.join(SCRIPTS, "vocab_pro.tsv"), encoding="utf-8") as f:
         for line in f:
             if line.startswith("#") or not line.strip():
                 continue
