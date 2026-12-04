@@ -9,7 +9,7 @@ téléphone.
 ![Une séance dans le terminal : les terminaisons du présent, du futur, du passé simple et du conditionnel](ankiterm-demo.gif)
 
 Une vraie séance, à sec (`--dry`) : une réponse juste, une erreur puis la bonne, le tableau
-(`tab`), ce qui reste (`:s`), puis `q`. Elle est refaite par `docs/demo/record.py` et `render.py`.
+(`:t`), ce qui reste (`:s`), puis `:q`. Elle est refaite par `docs/demo/record.py` et `render.py`.
 
 ## Une séance
 
@@ -37,22 +37,23 @@ restant estimé.
 
 ## Les mots-clés
 
-Tapés à la place d'une réponse, ils ne comptent pas comme un essai. Avec `:`
-devant, ils ne peuvent pas être pris pour une réponse ; les mots seuls marchent
-aussi.
+Tapés à la place d'une réponse, ils ne comptent pas comme un essai. Ils
+commencent toujours par `:` : un mot seul est une réponse (« i » pour í,
+« temps » pour une carte française). Seul `?` marche sans `:`. Après une erreur,
+à la ligne « Entrée = suivante », `tab` et `q` suffisent.
 
 | Mot-clé | Ce qu'il fait |
 |---|---|
-| `:t` `tab` | le tableau de conjugaison du verbe et du temps de la carte (Grammaire) ; la carte passera « À revoir » |
-| `:s` `:ti` `temps` | les cartes restantes et le temps restant |
-| `:h` `:i` `info` | l'aide |
-| `:d` `dump` | toutes les cartes restantes, avec leur réponse |
+| `:t` `:tab` | le tableau de conjugaison du verbe et du temps de la carte (Grammaire) ; la carte passera « À revoir » |
+| `:s` `:ti` | les cartes restantes et le temps restant |
+| `:h` `:i` `:info` | l'aide |
+| `:d` `:dump` | toutes les cartes restantes, avec leur réponse |
 | `:e [mot]` | un petit explorateur du Vocabulaire et de la Grammaire, qui démarre sur une recherche (aussi `ankiterm --dico`) |
 | `:v mot` | les détails d'un mot : sens, exemple, ≠, où il en est, le verbe d'une forme (veo → ver) |
-| `:l` `log` | les cartes du jour, celles vues plusieurs fois d'abord |
-| `:p` `pause` | arrête le chrono jusqu'à Entrée |
+| `:l` `:log` | les cartes du jour, celles vues plusieurs fois d'abord |
+| `:p` `:pause` | arrête le chrono jusqu'à Entrée |
 | `?` | la réponse tout de suite |
-| `:q` `q` | arrêter (tout est déjà enregistré) |
+| `:q` | arrêter (tout est déjà enregistré) |
 | Entrée deux fois | la carte à nouveau, si elle est remontée |
 
 **Mon sens était bon** : après une erreur, `+` ajoute la dernière réponse tapée

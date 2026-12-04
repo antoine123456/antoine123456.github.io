@@ -913,10 +913,10 @@ INFO = """
   tableau ou réponse = À revoir.
 
   Mots-clés : « :mot » ou sa
-  1re lettre (:t, :h…), pour
-  ne pas les prendre pour une
-  réponse ; les mots seuls
-  marchent aussi.
+  1re lettre (:t, :h…) : un
+  mot seul est une réponse
+  (« i » = í). Après une
+  erreur, tab et q suffisent.
   ?          la réponse
   +          après une erreur :
              mon sens était bon
@@ -924,24 +924,24 @@ INFO = """
              en 1er sur la carte
              suivante : pour la
              carte ratée d'avant
-  :t  tab    tableau du verbe
+  :t  :tab   tableau du verbe
              (Grammaire ; la carte
              passe « à revoir »)
-  :s  stats  cartes et temps
-  :ti temps  restants
-  :d  dump   toute la liste
-  :p  pause  arrête le chrono
+  :s  :ti    cartes et temps
+             restants
+  :d  :dump  toute la liste
+  :p  :pause arrête le chrono
              (Entrée pour reprendre)
   :v mot     les détails d'un
              mot (sens, exemple, ≠,
              veo → ver, où il en est)
   :e [mot]   petit explorateur
              (Vocabulaire, Grammaire)
-  :l  log    les cartes du jour
+  :l  :log   les cartes du jour
              (vues plusieurs fois
              en premier)
   :h  :i     cette aide
-  :q  q      arrêter
+  :q         arrêter
   Entrée deux fois : la carte
   à nouveau.
 
@@ -1015,9 +1015,15 @@ SLOW_S = 30  # ⚙ « trop lent » of the app (slowSeconds), read in main
 OFFERED = False  # « Entrée = suivante · + · tab » shown once a session (#265)
 
 
-def keyword(a):
+def keyword(a, plain=False):
+    """« :mot » is a keyword; a word alone only where no answer is typed (plain=True:
+    after a miss, « Entrée = suivante »). At the answer prompt « i » is í, « temps »
+    and « pause » French answers (#298): only « : » and « ? » there."""
     a = a.strip().lower()
-    table, a = (KEYWORDS, a[1:]) if a.startswith(":") else (PLAIN, a)
+    if a.startswith(":"):
+        table, a = KEYWORDS, a[1:]
+    else:
+        table = PLAIN if plain else {"answer": ("?",)}
     return next((k for k, ws in table.items() if a in ws), None)
 
 
@@ -1345,7 +1351,7 @@ def review(card, s, on_dump=None, on_add=None, on_stats=None, on_tab=None, on_pr
         r = ask(col(DIM, line))
         if r is None:
             return None
-        w = keyword(r)
+        w = keyword(r, plain=True)
         if w == "tab":
             show_tab()
             continue

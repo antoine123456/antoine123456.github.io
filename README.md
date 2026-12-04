@@ -278,10 +278,11 @@ python3 trainer.py --journal    # day by day: answers, new cards, right at once,
   card seen before today = Facile (✓ in blue), else Correct (green); after 2
   misses, or far slower than usual (the app's ⚙ « trop lent ») = Difficile
   (yellow); with the table = À revoir. The rating and why follow the ✓.
-- **Keywords:** `:word` or its first letter(s) can't be taken for an answer —
+- **Keywords:** `:word` or its first letter(s) —
   `:h` / `:i` help, `:t` table, `:s` / `:ti` what's left, `:d` dump, `:q` stop.
-  The plain words (`info`, `help`, `tab`, `stats`, `temps`, `dump`, `q`) and
-  `i`, `h`, `t` alone still work.
+  At the answer prompt a word alone is an answer, never a keyword (#298: « i » is
+  í, « temps » and « pause » French answers); only `?` works without `:`. After a
+  miss, at « Entrée = suivante », `tab` and `q` alone still work.
 - **Last seen:** next to each card, how long since it was last answered (« vue il y a 3 j », or « nouvelle »).
 - **Entrée twice** with nothing typed shows the card again.
 - **When it comes back:** after the ✓ (or the answer, after a miss), as Anki
@@ -313,15 +314,15 @@ python3 trainer.py --journal    # day by day: answers, new cards, right at once,
   answer, nothing during `:p`), so a session left open doesn't count.
 - **Self-rated cards:** for the 🌊 formulas and turned-over cards, Entrée turns
   the card over, then Entrée = knew it and `n` = didn't.
-- **`dump`:** typed as an answer, lists every card left, with its answer.
-- **`stats`** (or **`temps`**): shows the cards left: new · learning · review,
+- **`:dump`:** typed as an answer, lists every card left, with its answer.
+- **`:stats`** (or **`:temps`**, `:s`, `:ti`): shows the cards left: new · learning · review,
   in blue · red · green, and the time left (« ≈ 12 min »: each card's usual
   time, a new card ×3 for its repeats, a learning one ×1.5).
-- **`info`:** shows the keywords and a short guide.
-- **`tab`:** on a Grammaire conjugation card, the table of that verb and tense
+- **`:info`:** shows the keywords and a short guide.
+- **`:tab`:** on a Grammaire conjugation card, the table of that verb and tense
   (stem plain, ending in green, this card's person marked ›), like F1 in the
   app. The table shows the answer, so the card ends « À revoir ».
-- **`save`:** says « enregistré ». Each card is already saved as soon as it's
+- **`:save`:** says « enregistré ». Each card is already saved as soon as it's
   answered, so there's nothing left to send.
 - **No try used:** the keywords and `+` don't use up one of the three
   tries.
@@ -342,7 +343,7 @@ python3 trainer.py --journal    # day by day: answers, new cards, right at once,
   the missed card — and, after `tab`, the other forms of that table — comes back only once its answer has scrolled out of the
   window (other cards go first; if none is left, blank lines push it up), so
   it can't be copied from the screen.
-- **Stopping:** `q` stops.
+- **Stopping:** `:q` stops.
 - **Deck:** with no deck named, every deck with cards today, one after the
   other — the one reviewed last (in the app or here) first, not the 💤 ones;
   `-l` shows the list instead, with the last one as default (Entrée).
