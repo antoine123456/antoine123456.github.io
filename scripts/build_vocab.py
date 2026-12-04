@@ -21,7 +21,7 @@ Sorties :
   .cache/images_review.html   planche des images pour les vérifier
 
 Usage :
-    trainervenv/bin/python build_vocab.py           (le paquet 'anki' sert à l'apkg)
+    trainervenv/bin/python scripts/build_vocab.py           (le paquet 'anki' sert à l'apkg)
 Caches (.cache/, ignoré par git) : liste de fréquences, recherches Wikidata.
 """
 import hashlib
@@ -35,7 +35,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+SCRIPTS = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(SCRIPTS)  # the repo: this file is in scripts/
 CACHE = os.path.join(HERE, ".cache")
 FREQ_URL = "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/es/es_50k.txt"
 # Wikimedia demande un User-Agent qui permet de contacter l'auteur.
@@ -141,7 +142,7 @@ def words_to_type(meaning):  # kept for older callers
 # sentence sharing its stem (lista for listo, matan for matar).
 def generated_sentences():
     rows = {}
-    path = os.path.join(HERE, "vocab_phrases.tsv")
+    path = os.path.join(SCRIPTS, "vocab_phrases.tsv")
     if os.path.exists(path):
         with open(path, encoding="utf-8") as f:
             for line in f:
@@ -183,7 +184,7 @@ def translated(cards, lang):
     """A copy of the deck's cards in another language (#109)."""
     L = LANGS[lang]
     rows = {}
-    with open(os.path.join(HERE, L["tsv"]), encoding="utf-8") as f:
+    with open(os.path.join(SCRIPTS, L["tsv"]), encoding="utf-8") as f:
         for line in f:
             if line.startswith("#") or not line.strip():
                 continue
@@ -228,7 +229,7 @@ def deck_json(cards, lang):
     return {"version": 1, "source": L["source"], "decks": decks}
 ID_BASE = 1_100_000_000_000  # ids déterministes, dans le passé (2004, avant Anki : ni futur refusé, ni collision)
 
-sys.path.insert(0, HERE)
+sys.path.insert(0, SCRIPTS)
 from enrich_es import ARTICLE, is_sentence, plain, pos_of, sides, toks  # noqa: E402
 
 

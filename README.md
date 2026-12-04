@@ -14,36 +14,40 @@ Type-in study app for Anki decks: you type each word of the answer instead of ju
 espanol-trainer/
 ├── index.html           ← the whole app, one file (open it in a browser, or via GitHub Pages)
 ├── sw.js                ← service worker: the app, the decks and the media already loaded, offline (#276)
-├── trainer.py           ← ankiterm, the terminal version (standard library only)
-├── docs/                ← ankiterm.md (the terminal's presentation), ankiterm-demo.gif, demo/ (scripts that make the GIF)
-│
-│   bundled decks (loaded by the app on first run, progress synced per user)
-├── default.json         ← 🇪🇸 Espagnol: the Memrise course, 7 stages, both ways, + 📝 perso (default_media/: SpanishDict sounds)
-├── vocabulaire.json     ← Vocabulaire espagnol: ~7 400 cards, one word each, by frequency (build_vocab.py, build_vocab_pro.py)
-├── grammaire.json       ← Grammaire: Conjugaison + Règles, in stages (add_terminaisons.py adds the endings)
-├── vocabolario.json     ← the Vocabulaire for Italian speakers
-├── grammatica.json      ← the Grammaire for Italian speakers (build_grammatica.py)
-├── songs.json           ← 🎵 Chansons (lyrics view)
-├── partition.json       ← 🎼 Partition: reading notes (build_partition.py)
-├── helmholtz.json       ← 🌊 Helmholtz: physics formulas (build_helmholtz.py)
-├── arbres.json, demo_riche.json, guide.json   ← trees, a demo of rich cards, 🎓 Mode d'emploi
-│
-│   Anki round trip
-├── extract.py           ← a .apkg (or your Anki collection) → JSON for the app (pip install anki recommended)
-├── sync_to_anki.py      ← progress downloaded from the app → straight into your local Anki collection
-├── reimport_stats.py    ← progress → a .apkg to re-import into Anki
-├── add_card.py          ← console tool: one word pair into the 📝 perso deck of default.json (see below)
-│
-│   card content helpers
-├── enrich_es.py         ← example sentence + word class for the « rendu complet » (enrich_es.json)
-├── confusables.py       ← the ≠ notes: words that get mixed up (todavía / siempre…)
-├── senses.py          ← how a meaning splits into the words to type (« il est; elle est »)
-├── tag_vocab.py       ← word class and theme tags of the Vocabulaire (🔍 🏷 filter)
-├── img_themes.py      ← pictures for animals, body parts, objects of the Vocabulaire
+├── trainer.py           ← ankiterm, the terminal version (standard library only; ~/.local/bin/ankiterm links to it)
 ├── apercu.js            ← phone screenshots (iPhone 14 in Playwright, light / dark)
-├── tags_snippets.py     ← the tags of idee.md → VS Code snippets
 ├── idee.md              ← ideas and plan, shown as a board by kanban-terminal
-└── README.md
+├── README.md
+│
+│   served with the page: the bundled decks (progress synced per user)
+├── default.json         ← 🇪🇸 Espagnol: the Memrise course, 7 stages, both ways, + 📝 perso (default_media/: SpanishDict sounds)
+├── vocabulaire.json     ← Vocabulaire espagnol: ~7 400 cards, one word each, by frequency
+├── grammaire.json       ← Grammaire: Conjugaison + Règles, in stages
+├── vocabolario.json     ← the Vocabulaire for Italian speakers
+├── grammatica.json      ← the Grammaire for Italian speakers
+├── songs.json           ← 🎵 Chansons (lyrics view)
+├── partition.json       ← 🎼 Partition: reading notes
+├── helmholtz.json       ← 🌊 Helmholtz: physics formulas
+├── arbres.json, demo_riche.json, guide.json, test_transitions.json   ← trees, rich cards demo, 🎓 Mode d'emploi, 🧪 timing tests
+├── enrich_es.json, fixed.json   ← example sentences + word classes; cards fixed after a 🚩
+│
+├── docs/                ← ankiterm.md (the terminal's presentation), ankiterm-demo.gif, demo/ (the scripts that make the GIF)
+└── scripts/             ← everything that builds or moves data; run from anywhere (paths are taken from the repo)
+    ├── extract.py           ← a .apkg (or your Anki collection) → JSON for the app (pip install anki recommended)
+    ├── sync_to_anki.py      ← progress downloaded from the app → straight into your local Anki collection (ankisync)
+    ├── reimport_stats.py    ← progress → a .apkg to re-import into Anki
+    ├── add_card.py          ← one word pair into the 📝 perso deck of default.json (cuatroloop, see below)
+    ├── build_vocab.py       ← vocabulaire.json and vocabolario.json (+ vocab_phrases.tsv, vocab_it.tsv)
+    ├── build_vocab_pro.py   ← the frequent words of films and series (vocab_pro.tsv)
+    ├── add_terminaisons.py  ← the endings of each tense in grammaire.json, and the verbs' locks
+    ├── build_grammatica.py  ← grammaire.json → grammatica.json (Italian)
+    ├── build_partition.py, build_helmholtz.py   ← partition.json, helmholtz.json
+    ├── enrich_es.py         ← example sentence + word class for the « rendu complet » (enrich_es.json)
+    ├── confusables.py       ← the ≠ notes: words that get mixed up (todavía / siempre…)
+    ├── senses.py            ← how a meaning splits into the words to type (« il est; elle est »)
+    ├── tag_vocab.py         ← word class and theme tags of the Vocabulaire (🔍 🏷 filter)
+    ├── img_themes.py        ← pictures for animals, body parts, objects of the Vocabulaire
+    └── tags_snippets.py     ← the tags of idee.md → VS Code snippets
 ```
 
 ---
@@ -56,7 +60,7 @@ In Anki: **File → Export...** + check "with stats"→ format **"Anki Deck Pack
 
 ```bash
 pip install anki
-python3 extract.py "My Deck.apkg" --out my_deck.json
+python3 scripts/extract.py "My Deck.apkg" --out my_deck.json
 ```
 
 `extract.py` imports the `.apkg` into a throwaway collection and lets Anki's own code render every card, so it handles anything Anki itself handles: sub-decks (`Parent::Child`, shown as a collapsible tree in the app), Basic/Cloze/custom note types, HTML templates, sound/image references, and both the older plain-SQLite `.apkg` format and the newer zstd-compressed one (Anki ≥ 2.1.50).
@@ -64,7 +68,7 @@ python3 extract.py "My Deck.apkg" --out my_deck.json
 **Or skip the export** and read your local Anki collection directly (needs `pip install anki`; quit Anki first, it locks the collection):
 
 ```bash
-python3 extract.py --collection --deck Arbres --out arbres_extrait.json
+python3 scripts/extract.py --collection --deck Arbres --out arbres_extrait.json
 ```
 
 `--collection` auto-detects your profile (`--profile` if you have several, or `--collection path/to/collection.anki2`). `--deck` keeps only that deck and its sub-decks; repeat it for several decks. It also works with a `.apkg`.
@@ -85,7 +89,7 @@ Click 📤 next to the source to download its stats, then run:
 
 ```bash
 ankisync                           # shell function in ~/.bashrc (see below)
-# or: trainervenv/bin/python sync_to_anki.py   (Anki must be closed)
+# or: trainervenv/bin/python scripts/sync_to_anki.py   (Anki must be closed)
 ```
 
 `ankisync` quits Anki if it's open, runs `sync_to_anki.py` on every `~/Downloads/*_stats*.json`, then reopens Anki so its normal sync sends everything to AnkiWeb. The script writes straight into your local Anki collection (auto-detected profile; a backup is made first), so there's no `.apkg` to re-import. Only cards you actually studied in the app are pushed, and a card you've since reviewed in Anki is left alone. Each pushed card gets a "Manual" entry in Anki's review history, so re-running the command over old downloads is harmless. Cards started for the first time today (in the app or in Anki) are also counted against Anki's daily new-card limit, per deck and its parents, so Anki doesn't offer another 20 new cards on top of what you already did in the app. `ankisync --dry-run` previews.
@@ -101,7 +105,7 @@ ankisync() {
     osascript -e 'quit app "Anki"'
     while pgrep -if "Anki.app/Contents/MacOS|aqt\.run" >/dev/null; do sleep 0.5; done
   fi
-  "$repo/trainervenv/bin/python" "$repo/sync_to_anki.py" "$@" || return
+  "$repo/trainervenv/bin/python" "$repo/scripts/sync_to_anki.py" "$@" || return
   case " $* " in *" --dry-run "*) [ $was_open = 1 ] && open -a Anki; return ;; esac
   open -a Anki
 }
@@ -380,7 +384,7 @@ description. `tags_snippets.py` reads that table and writes
 
 - **In VS Code:** F1 → « Tasks: Run Task » → « Tags → snippets » (it also runs
   when the folder opens).
-- **In a terminal:** `python3 tags_snippets.py [idee.md]`.
+- **In a terminal:** `python3 scripts/tags_snippets.py [idee.md]`.
 
 It also lists the tags used in the file but missing from the table.
 
@@ -391,7 +395,7 @@ It also lists the tags used in the file but missing from the table.
 `partition.json` (bundled deck « 🎼 Partition ») is generated by `build_partition.py`: one note on a staff per card (inline SVG drawn in `currentColor`, so it follows the dark theme), answered on a wheel of notes (`card.wheel`, ♯ / ♭ in the middle with `card.wheelAcc`, #283) or typed on a computer (do, ré, mi…, « fa dièse »). Five numbered levels open one after the other: treble clef on the staff, treble ledger lines, bass clef, bass ledger lines, sharps and flats. The back says where the note sits and its English name (E4…). Clef and accidental outlines come from GNU FreeSerif (needs `pip install fonttools`).
 
 ```
-python3 build_partition.py
+python3 scripts/build_partition.py
 ```
 
 ## Future work

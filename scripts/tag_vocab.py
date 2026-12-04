@@ -15,7 +15,7 @@ ressemblance ; jamais un faux ami. Le Vocabolario le compare à l'italien
 (« trasparente »).
 
 Appelé à la fin de build_vocab.py ; se lance aussi seul :
-    python3 tag_vocab.py
+    python3 scripts/tag_vocab.py
 """
 import difflib
 import json
@@ -23,7 +23,7 @@ import os
 import re
 import unicodedata
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # the repo: this file is in scripts/
 
 # nature (enrich_es.py) → tag
 POS = {"nom": "nom", "verbe": "verbe", "adjectif": "adjectif", "adverbe": "adverbe",

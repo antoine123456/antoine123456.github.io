@@ -13,8 +13,8 @@ Deux modes d'extraction :
      simples blobs JSON (exports d'anciennes versions d'Anki).
 
 Usage :
-    python extract_apkg.py mon_deck.apkg --out mon_deck.json
-    python extract.py --collection --deck Arbres --out arbres_extrait.json
+    python scripts/extract.py mon_deck.apkg --out mon_deck.json
+    python scripts/extract.py --collection --deck Arbres --out arbres_extrait.json
         (lit directement la collection Anki locale, sans export ; Anki fermé)
 
 Gère :

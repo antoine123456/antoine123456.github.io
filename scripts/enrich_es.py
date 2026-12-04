@@ -11,7 +11,7 @@ Pour chaque mot / expression courte de default.json (pas les phrases) :
 Rien n'est inventé : sans phrase trouvée, la carte n'a que la nature.
 
 Usage :
-    python3 enrich_es.py          → enrich_es.json (lu par index.html)
+    python3 scripts/enrich_es.py          → enrich_es.json (lu par index.html)
 À relancer quand default.json change (nouveaux mots perso, etc.).
 """
 import html
@@ -19,7 +19,7 @@ import json
 import os
 import re
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # the repo: this file is in scripts/
 SRC = os.path.join(HERE, "default.json")
 OUT = os.path.join(HERE, "enrich_es.json")
 

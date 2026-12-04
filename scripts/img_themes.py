@@ -11,8 +11,8 @@ pour les cartes taguées « animaux », « corps » ou « objet » (tag_vocab.py
 le Vocabolario italien reçoit les mêmes (même mot espagnol).
 
 Appelé par build_vocab.py après tag_vocab.py ; se lance aussi seul :
-    python3 img_themes.py            # écrit les deux JSON
-    python3 img_themes.py --review   # + .cache/themes_review.html pour vérifier
+    python3 scripts/img_themes.py            # écrit les deux JSON
+    python3 scripts/img_themes.py --review   # + .cache/themes_review.html pour vérifier
 """
 import json
 import os
@@ -23,7 +23,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # the repo: this file is in scripts/
 CACHE = os.path.join(HERE, ".cache", "theme_images.json")
 THEMES = ("animaux", "corps", "objet")  # objet: #205
 UA = {"User-Agent": "espanol-trainer/1.0 (https://github.com/antoine123456/antoine123456.github.io; vocabulary images)"}

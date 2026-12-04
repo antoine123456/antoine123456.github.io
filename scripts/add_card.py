@@ -5,7 +5,7 @@ de default.json. Utilisé par la fonction bash `cuatroloop` (voir ~/.bashrc) :
 chaque mot traduit avec `trans` est ajouté ici sans repasser par extract.py.
 
 Usage :
-    python3 add_card.py <mot1> <mot2> [lang1: es|fr]
+    python3 scripts/add_card.py <mot1> <mot2> [lang1: es|fr]
 
 lang1 est la langue du premier mot ("es" ou "fr", "es" par défaut — c'est
 le cas de cuatroloop) ; le second mot est supposé être dans l'autre langue.
@@ -17,7 +17,7 @@ import os
 import sys
 import time
 
-DEFAULT_JSON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "default.json")
+DEFAULT_JSON = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "default.json")  # the repo: this file is in scripts/
 
 # Même bloc de style que les autres cartes "perso" existantes, pour que les
 # nouvelles cartes aient un rendu identique dans l'appli.

@@ -2131,7 +2131,7 @@
         <button class="h-theme-toggle h-settings-btn" onclick="openSettings()" title="Réglages">⚙</button>
         <div class="h-logo">🃏</div>
         <div class="h-title">Anki Trainer</div>
-        <div class="h-sub">Pré-traitez votre .apkg avec <code>extract_apkg.py</code>, puis importez le JSON ici</div>
+        <div class="h-sub">Pré-traitez votre .apkg avec <code>scripts/extract.py</code>, puis importez le JSON ici</div>
         <div class="h-streak" id="h-streak" hidden></div>
         <div class="h-sources" id="h-sources"></div>
         <!-- 📅 one square per day (#204), in place of the days-in-a-row combo -->
@@ -3325,7 +3325,7 @@
                 var total;
                 try { total = importDeckData(data, file.name.replace(/\.json$/, "")); }
                 catch (err) { toast("Import impossible : " + err.message); return; }
-                if (total == null) { toast("Format invalide — utilisez extract_apkg.py"); return; }
+                if (total == null) { toast("Format invalide — utilisez scripts/extract.py"); return; }
                 toast("✓ " + total + " cartes importées (" + data.decks.length + " deck(s))");
                 renderHome();
             };
@@ -4468,7 +4468,7 @@
             var sources = loadSources();
             var el = document.getElementById("h-sources");
             if (!sources.length) {
-                el.innerHTML = '<div class="h-empty">Aucun deck importé.<br>Pré-traitez votre .apkg avec <code>extract_apkg.py</code> puis importez le JSON.</div>';
+                el.innerHTML = '<div class="h-empty">Aucun deck importé.<br>Pré-traitez votre .apkg avec <code>scripts/extract.py</code> puis importez le JSON.</div>';
                 return;
             }
 
