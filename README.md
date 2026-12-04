@@ -309,6 +309,7 @@ python3 trainer.py --journal    # day by day: answers, new cards, right at once,
   their first answer of the day (Anki aims at 85–90 %), the intervals given
   (<1j · 1-3j · 4-10j · 11-30j · >30j), then the Vocabulaire cards due on each of
   the next 14 days.
+- **A noun's article is optional** (#290, #299), as in the app: « ballon » or « le ballon » for el balón, « la forme » for la forma; not on FR → ES cards (the Spanish article is the gender).
 - **Gap sentences:** « A mí me ___ el chocolate » takes « gusta » or « me gusta ».
 - **Time:** the end count adds up the time spent on each card (60 s at most per
   answer, nothing during `:p`), so a session left open doesn't count.

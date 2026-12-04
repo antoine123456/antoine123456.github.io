@@ -17,6 +17,11 @@ Une vraie séance, à sec (`--dry`) : une réponse juste, une erreur puis la bon
 retape, rien n'est barré. Après le troisième essai, la bonne réponse s'affiche
 en rouge.
 
+Les accents ne comptent pas, et tous les sens écrits sur la carte sont acceptés.
+L'article d'un nom est facultatif : « ballon » ou « le ballon » pour el balón, et
+« la forme » pour la forma. Sauf dans le sens français → espagnol, où l'article
+espagnol est le genre à apprendre.
+
 La carte est notée toute seule, avec la même règle que dans l'app. La note et
 sa raison s'affichent après le ✓.
 

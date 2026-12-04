@@ -255,6 +255,11 @@ def squash(s):
     return re.sub(r"[\W_]+", "", s)
 
 
+def no_article(t):
+    """withoutArticle() of the app: « le ballon » → « ballon », « l'eau » → « eau »."""
+    return re.sub(r"^(le|la|les|un|une|des|du|il|lo|i|gli|uno|una)\s+|^l['’]", "", str(t).strip(), flags=re.I)
+
+
 def natural(s):
     return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", s)]
 
@@ -1197,6 +1202,13 @@ def review(card, s, on_dump=None, on_add=None, on_stats=None, on_tab=None, on_pr
         right |= {squash(re.sub(r"\(.*?\)", "", m)) for m in re.split(r"[;,]", card["fr"]) if squash(re.sub(r"\(.*?\)", "", m))}
     # « après-midi » is masculine or feminine: « cette après-midi » too (#230), as in the app
     right |= {x.replace(squash("cet après-midi"), squash("cette après-midi")) for x in right}
+    # a noun's article is optional (#290, #299): « ballon » for el balón (« le ballon »), as the app's
+    # blocTargets() — not on FR → ES cards, where the Spanish article is the gender
+    noun = not card.get("rev") and any(x in ("nom", "nome") for x in card.get("tags") or [])
+    if noun:
+        said = [" ".join(g) for g in groups if g] + [" ".join(words)] + list(card.get("alt") or []) \
+            + [re.sub(r"\(.*?\)", "", m) for m in re.split(r"[;,]", card.get("fr") or "")]
+        right |= {squash(no_article(x)) for x in said if squash(no_article(x))}
     back = plain(card.get("answer")) or shown
     flip = card.get("flip") or card.get("eq") or not words
     print()
@@ -1305,9 +1317,7 @@ def review(card, s, on_dump=None, on_add=None, on_stats=None, on_tab=None, on_pr
             continue  # Entrée alone doesn't use a try
         empties = 0
         # an article typed although the card has none (« la forme » for la forma, #290): fine for a noun
-        noun = not card.get("rev") and any(x in ("nom", "nome") for x in card.get("tags") or [])
-        bare = re.sub(r"^(le|la|les|un|une|des|du|il|lo|i|gli|uno|una)\s+|^l['’]", "", a.strip(), flags=re.I)
-        if squash(a) in right or (noun and squash(bare) in right):
+        if squash(a) in right or (noun and squash(no_article(a)) in right):
             # the same ratings as the app (#249, #261): the answer seen = À revoir; found with
             # effort (2 misses, far slower than usual) = Difficile; at once, on a card seen
             # before today = Facile; else Correct
