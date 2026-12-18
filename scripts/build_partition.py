@@ -104,6 +104,7 @@ def svg(note, clef, acc=""):
 
 STYLE = ("<style>.pt{display:flex;flex-direction:column;align-items:center;gap:4px}"
          ".pt-staff{max-width:100%;max-height:30vh;width:auto;height:auto;color:inherit}"
+         "@media (orientation:landscape) and (max-height:500px){.pt-staff{max-height:68vh}}"  # a phone sideways: the staff fills its half (#311)
          ".pt-staff line{stroke:currentColor;stroke-width:1}"
          ".pt-staff .pt-ledger{stroke-width:1.2}"
          ".pt-staff .pt-glyph{fill:currentColor}"
