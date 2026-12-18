@@ -695,6 +695,30 @@
         .sync-status.sync-offline { color: var(--orange); }
         .sync-status.sync-hidden { display: none; }
 
+        #home { padding-top: calc(16px + env(safe-area-inset-top, 0px)); }
+        .h-header { display: flex; align-items: center; gap: 8px; margin-bottom: 20px; }
+        .h-header .h-theme-toggle { position: static; margin: 0; flex: none; }
+        .h-brand { display: flex; align-items: center; gap: 6px; margin-right: auto; }
+        .h-brand .h-logo { font-size: 22px; margin: 0; }
+        .h-brand .h-title { font-size: 18px; margin: 0; }
+        .h-user { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--text-2); }
+        .h-user select { max-width: 150px; }
+        .h-brand .h-title { white-space: nowrap; }
+        /* Phones: still one line (#86) — the sync state shrinks to its icon. */
+        @media (max-width: 600px) {
+            .h-header { gap: 6px; }
+            .h-brand .h-title { font-size: 16px; }
+            .h-user > .h-user-icon, .sync-status .ss-txt { display: none; }
+            .h-user select { max-width: 120px; }
+        }
+        @media (max-width: 380px) {
+            .h-header { gap: 4px; }
+            .h-brand .h-title { font-size: 15px; }
+            .h-header .h-theme-toggle { width: 30px; height: 30px; font-size: 13px; }
+            .h-user select { max-width: 96px; }
+        }
+        .h-user select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 3px 8px; }
+
         .h-logo {
             font-size: 36px;
             margin-bottom: 6px;
@@ -2162,21 +2186,20 @@
 
     <!-- ── HOME ── -->
     <div id="home">
-        <button class="h-theme-toggle" id="theme-toggle" onclick="toggleTheme()" title="Basculer clair/sombre">🌙</button>
-        <button class="h-theme-toggle h-info-btn" onclick="openGuide()" title="Mode d'emploi">i</button>
-        <button class="h-theme-toggle h-settings-btn" onclick="openSettings()" title="Réglages">⚙</button>
-        <div class="h-logo">🃏</div>
-        <div class="h-title">Anki Trainer</div>
-        <div class="h-sub">Pré-traitez votre .apkg avec <code>scripts/extract.py</code>, puis importez le JSON ici</div>
+        <!-- One header line (#84): logo + name, user, guide, theme. No
+             help text, import or reset on this branch. -->
+        <div class="h-header">
+            <div class="h-brand"><span class="h-title">Anki Trainer</span></div>
+            <div class="h-user"><span class="h-user-icon">👤</span> <select id="h-user-select" onchange="chooseUser(this.value)"></select>
+                <span id="sync-status" class="sync-status sync-hidden"></span></div>
+            <button class="h-theme-toggle h-settings-btn" onclick="openSettings()" title="Réglages">⚙</button>
+            <button class="h-theme-toggle h-info-btn" onclick="openGuide()" title="Mode d'emploi">i</button>
+            <button class="h-theme-toggle" id="theme-toggle" onclick="toggleTheme()" title="Basculer clair/sombre">🌙</button>
+        </div>
         <div class="h-streak" id="h-streak" hidden></div>
         <div class="h-sources" id="h-sources"></div>
         <!-- 📅 one square per day (#204), in place of the days-in-a-row combo -->
         <div class="h-heat" id="h-heat" hidden></div>
-        <label class="h-import-btn">
-            ＋ Importer un fichier .json
-            <input type="file" accept=".json" style="display:none" onchange="importJSON(this)">
-        </label>
-        <div class="h-reset" onclick="resetAppData()">🧹 Effacer les données de cet appareil</div>
     </div>
 
     <!-- ── Deck sheet before studying, like Anki's overview (#168) ── -->
@@ -2726,22 +2749,104 @@
 
     <script>
         // ═══════════════════════════════════════════════
-        // FIREBASE (optional — Google sign-in + cloud sync)
+        // USER (#76) — a name picked from a list, no password, no Google.
+        // ═══════════════════════════════════════════════
+        // The name is the Firestore doc id (users/<name>) and picks this
+        // browser's localStorage namespace: "antoine" keeps the historical
+        // ankitrain_v1_* keys (his progress from main), everyone else gets
+        // ankitrain_u_<name>_*. "antoine" gets every bundled deck, the
+        // hidden "fantome" (only through ?fantome in the URL, never listed)
+        // and the names in USER_DECKS (chiara…) only their decks; other names start on a bare page — no decks,
+        // no import.
+        var LS_USER = "ankitrain_user", LS_NAMES = "ankitrain_names";
+        var GHOST = "fantome", OWNER = "antoine";
+        // ?fantome=<name> (#122): that user's cloud data, read-only — loaded
+        // into a separate namespace, wiped at each start, never written back.
+        var VIEW_AS = (function () { var m = location.search.match(/[?&]fantome=([^&#]+)/); return m ? decodeURIComponent(m[1]) : ""; })();
+        var READONLY = !!VIEW_AS;
+        var USER = VIEW_AS || (/[?&]fantome\b/.test(location.search) ? GHOST
+            : (function () { try { return localStorage.getItem(LS_USER) || ""; } catch (e) { return ""; } })());
+        var NS = READONLY ? "ankitrain_u_view_" + encodeURIComponent(USER) + "_"
+            : !USER || USER === OWNER ? "ankitrain_v1_" : "ankitrain_u_" + encodeURIComponent(USER) + "_";
+        if (READONLY) try { // always start from the cloud copy
+            var viewKeys = []; for (var vk = 0; vk < localStorage.length; vk++) { var kk = localStorage.key(vk); if (kk && kk.indexOf(NS) === 0) viewKeys.push(kk); }
+            viewKeys.forEach(function (k) { localStorage.removeItem(k); });
+        } catch (e) { }
+        // Decks per user (#111): a listed user gets only these bundled decks;
+        // antoine gets them all (except the restricted ones); others: none.
+        var USER_DECKS = {
+            fantome: ["vocabulaire", "grammaire", "vocabolario", "grammatica", "test-transitions"], // to try new decks (#79, #101, #109, #110, #138)
+            chiara: ["vocabolario", "grammatica"]                              // Italian decks (#111)
+        };
+        var LISTED_USERS = ["chiara"]; // shown in the name list even before their first sync
+        var USER_LANGS = { chiara: "it" }; // interface language per user (#112), French otherwise
+        var UI_LANG_USER = READONLY ? null : (USER_LANGS[USER] || null); // the read-only view stays in French
+        var FULL_DECKS = USER === OWNER || !!USER_DECKS[USER];
+        var decksReady = false; // bundled decks loaded at startup (#115)
+        // The ghost only gets these bundled decks (#79); null = all of them.
+        var GHOST_DECKS = USER_DECKS[GHOST];
+        function deckAllowed(id) { var l = USER_DECKS[USER]; return !l || String(id) === "perso-vocab" || l.indexOf(String(id)) !== -1; } // own cards: everyone (#114)
+        document.documentElement.classList.toggle("bare-user", !FULL_DECKS);
+
+        // The list = antoine + the names in Firestore (+ the current one),
+        // nothing remembered locally: a name deleted from Firestore is gone
+        // from the list too (#83).
+        try { localStorage.removeItem(LS_NAMES); } catch (e) { }
+        function knownNames() {
+            var names = [OWNER].concat(LISTED_USERS);
+            if (USER && USER !== GHOST && names.indexOf(USER) === -1) names.push(USER);
+            return names;
+        }
+        function renderUserPicker(extra) {
+            var el = document.getElementById("h-user-select");
+            if (!el) return;
+            var names = knownNames();
+            (extra || []).forEach(function (n) { if (n !== GHOST && names.indexOf(n) === -1) names.push(n); });
+            if (USER === GHOST) names.push(GHOST);
+            if (READONLY && names.indexOf(USER) === -1) names.push(USER);
+            el.innerHTML = (USER ? "" : '<option value="" selected>— choisir —</option>')
+                + names.map(function (n) {
+                    return '<option value="' + esc(n) + '"' + (n === USER ? " selected" : "") + ">"
+                        + (n === GHOST ? "👻 " : "") + esc(n) + "</option>";
+                }).join("")
+                + '<option value="__new">＋ nouveau nom…</option>';
+        }
+        function chooseUser(v) {
+            if (v === "__new") {
+                v = (prompt("Ton nom :") || "").trim();
+                if (!v || /[\/]/.test(v) || v === GHOST || v.indexOf("__") === 0) { renderUserPicker(); return; }
+            }
+            if (!v || v === USER) return;
+            try { localStorage.setItem(LS_USER, v); } catch (e) { }
+            // Push this user's last changes before leaving their namespace.
+            clearTimeout(syncTimer);
+            var go = function () { location.href = location.pathname; };
+            // Never wait more than 3 s (offline, Firestore down…): the data stays in localStorage anyway.
+            var wait = new Promise(function (r) { setTimeout(r, 3000); });
+            // Nothing loaded yet (decks still coming): don't overwrite the cloud copy with an empty list (#115).
+            var push = fbUser && loadSources().length ? pushAllToFirestore() : Promise.resolve();
+            Promise.race([push, wait]).then(go, go);
+        }
+        // Other names already in Firestore join the list (minus the ghost).
+        function listCloudUsers() {
+            if (!fbDb) return;
+            fbDb.collection("users").get().then(function (snap) {
+                renderUserPicker(snap.docs.map(function (d) { return d.id; }));
+            }).catch(function () { });
+        }
+
+        // ═══════════════════════════════════════════════
+        // FIREBASE (optional — cloud sync of the chosen user)
         // ═══════════════════════════════════════════════
         // Paste your own project's values here to enable sync. Not a secret:
         // this is meant to be public in client code.
         //
-        // There is currently no way to actually sign in — a name-picking
-        // dropdown was tried and dropped (no real auth behind it meant every
-        // id needed manual allow-listing in the Firestore rules for each
-        // new person, not worth it), and real Google sign-in is intended
-        // for later (see the `auth` branch, which already has a working
-        // implementation). Everything below stays wired up and dormant in
-        // the meantime: fbUser is never set, so scheduleSync()/flushSync()
-        // (guarded by `if (!fbUser) return`) never fire, and the app is
-        // pure localStorage — but the Firestore database, its users/{uid}
-        // schema, and all the push/merge logic are ready to go the moment
-        // something sets fbUser again.
+        // Signing in is just picking a name (see USER above, #76): it sets
+        // fbUser = {uid: name} at startup, which wakes up the sync below —
+        // pull/merge from users/<name> once, then push on every save. The
+        // Firestore rules must allow users/{userId}/** (test rule: see
+        // FIREBASE.md on the firebase-debug branch). Real Google sign-in
+        // stays on the `auth` branch for later.
         var FIREBASE_CONFIG = {
             apiKey: "AIzaSyDMn9fYdjo3rpo2k1Q89pQ2dsIi12c0kJk",
             authDomain: "type-in-anki.firebaseapp.com",
@@ -2769,19 +2874,19 @@
         // ═══════════════════════════════════════════════
         // STORAGE
         // ═══════════════════════════════════════════════
-        var LS_SOURCES = "ankitrain_v1_sources"; // [{id, name, decks:[{id,name,cardCount}]}]
-        var LS_CARDS = "ankitrain_v1_c_";      // + sourceId → {deckId:[cards]}
-        var LS_SRS = "ankitrain_v1_s_";      // + sourceId → {cardId: srsMeta}
-        var LS_NEWCOUNT = "ankitrain_v1_nc_";     // + sourceId → {day, count}
-        var LS_FLAGGED = "ankitrain_v1_fl_";     // + sourceId → {cardId: questionPlainText}
-        var LS_EDITS = "ankitrain_v1_ed_";     // + sourceId → {cardId: {f: {field: value}, at}} — cards edited in 📝 Relecture (#187)
-        var LS_STYLES = "ankitrain_v1_css_";    // + sourceId → [css shared by cards, see card.style]
-        var LS_MODE = "ankitrain_v1_mode";     // "type" (type the answer, default) | "flip" (Anki-style: show answer, rate)
-        var LS_THEME = "ankitrain_v1_theme";    // "light" | "dark" | absent (follow system)
+        var LS_SOURCES = NS + "sources"; // [{id, name, decks:[{id,name,cardCount}]}]
+        var LS_CARDS = NS + "c_";      // + sourceId → {deckId:[cards]}
+        var LS_SRS = NS + "s_";      // + sourceId → {cardId: srsMeta}
+        var LS_NEWCOUNT = NS + "nc_";     // + sourceId → {day, count}
+        var LS_FLAGGED = NS + "fl_";     // + sourceId → {cardId: questionPlainText}
+        var LS_EDITS = NS + "ed_";     // + sourceId → {cardId: {f: {field: value}, at}} — cards edited in 📝 Relecture (#187)
+        var LS_STYLES = NS + "css_";    // + sourceId → [css shared by cards, see card.style]
+        var LS_MODE = NS + "mode";     // "type" (type the answer, default) | "flip" (Anki-style: show answer, rate)
+        var LS_THEME = NS + "theme";    // "light" | "dark" | absent (follow system)
         var NEW_LIMIT = 20; // default; the ⚙ setting wins (newLimitPerDay)
 
         // ⚙ Settings (#56, #57, #92), per user / browser.
-        var LS_SETTINGS = "ankitrain_v1_settings";
+        var LS_SETTINGS = NS + "settings";
         var SETTINGS_DEFAULT = { newPerDay: NEW_LIMIT, reviewsPerDay: 0, minutesPerDay: 0, maxErrors: 3, spaceMode: "hold", debug: false, validate: "live", slowSeconds: 30, combo: true, advance: "auto", phoneButtons: true };
         function settings() {
             var o = {};
@@ -2810,7 +2915,7 @@
 
         // Debug mode (#94): a log of what happens (sessions, cards, times,
         // estimates, sync, errors), kept in this browser, downloadable from ⚙.
-        var LS_DEBUG_LOG = "ankitrain_v1_debug_log", DEBUG_MAX = 3000;
+        var LS_DEBUG_LOG = NS + "debug_log", DEBUG_MAX = 3000;
         function debugLog() { try { return JSON.parse(localStorage.getItem(LS_DEBUG_LOG) || "[]"); } catch (e) { return []; } }
         function dlog(ev, data) {
             if (!settings().debug) return;
@@ -2889,7 +2994,7 @@
 
         // Today's totals (all decks): cards rated, time spent (#57, #58).
         // lastDay = the last day something was studied before today.
-        var LS_DAY = "ankitrain_v1_day";
+        var LS_DAY = NS + "day";
         function dayStats() {
             var d = null;
             try { d = JSON.parse(localStorage.getItem(LS_DAY) || "null"); } catch (e) { }
@@ -2903,7 +3008,7 @@
         // capped (a break isn't study time). Averages kept for new cards and
         // for the others; each card also keeps its own (srs.ms).
         var CARD_MS_CAP = 60000;
-        var LS_TIMING = "ankitrain_v1_timing";
+        var LS_TIMING = NS + "timing";
         function timing() {
             var t = {};
             try { t = JSON.parse(localStorage.getItem(LS_TIMING) || "{}") || {}; } catch (e) { }
@@ -2932,7 +3037,7 @@
         // on log(time) learns this person's coefficients; with few points it
         // stays near the plain average. A new card also costs its expected
         // repeats in the session, a known card its chance of being forgotten.
-        var LS_TIME_OBS = "ankitrain_v1_time_obs", OBS_MAX = 1500;
+        var LS_TIME_OBS = NS + "time_obs", OBS_MAX = 1500;
         var MODEL_PRIOR_MS = { new: 12000, step: 6000, review: 6000 };
         var timeModelCache = null;
         function timeObs() { try { return JSON.parse(localStorage.getItem(LS_TIME_OBS) || "[]"); } catch (e) { return []; } }
@@ -3471,7 +3576,30 @@
         // index.html — same idea as the old lyrics trainer's built-in
         // songs.json. Silently does nothing if that file isn't there.
         var DEFAULT_DECK_URL = "default.json";
+        // Sources this user may not have (the ghost's other decks, pulled
+        // from Firestore before #79) go, here and in the cloud.
+        function pruneSources() {
+            var sources = loadSources();
+            var keep = sources.filter(function (s) { return deckAllowed(s.id); });
+            if (keep.length === sources.length) return;
+            sources.forEach(function (s) {
+                if (deckAllowed(s.id)) return;
+                [LS_CARDS, LS_SRS, LS_NEWCOUNT, LS_FLAGGED, LS_STYLES].forEach(function (k) {
+                    try { localStorage.removeItem(k + s.id); } catch (e) { }
+                });
+                if (fbUser) deleteSourceFromFirestore(s.id);
+            });
+            saveSources(keep);
+            // forget that pruned bundled decks were "seen", so they come back if allowed later
+            try {
+                var seen = JSON.parse(localStorage.getItem(LS_BUNDLED_SEEN) || "{}");
+                sources.forEach(function (s) { if (!deckAllowed(s.id)) delete seen[s.id]; });
+                localStorage.setItem(LS_BUNDLED_SEEN, JSON.stringify(seen));
+            } catch (e) { }
+        }
+
         function loadDefaultDeckIfEmpty() {
+            if (!deckAllowed("default")) return Promise.resolve(false);
             // default.json used to say "source": "out" (extract.py's --out
             // name); fix the label already stored on existing devices.
             var srcs = loadSources();
@@ -3502,18 +3630,28 @@
         // Bumping "v" pushes a new version of its cards to browsers that
         // already have it (progress kept).
         var EXTRA_BUNDLED = [{ url: "arbres.json", id: "arbres", v: 2 }, { url: "songs.json", id: "chansons", v: 1 }, { url: "grammaire.json", id: "grammaire", v: 1 }, { url: "guide.json", id: "guide", v: 1 }, { url: "demo_riche.json", id: "demo-riche", v: 1 }, { url: "vocabulaire.json", id: "vocabulaire", v: 1 },
+            { url: "vocabolario.json", id: "vocabolario", v: 1, restricted: true }, // Italian decks: only for
+            { url: "grammatica.json", id: "grammatica", v: 1, restricted: true },   // users who list them (#109–#111)
+            { url: "test_transitions.json", id: "test-transitions", v: 1, restricted: true }, // the ghost's timing test deck (#138)
             { url: "helmholtz.json", id: "helmholtz", v: 1, owner: true }, // owner: Antoine's deck only (#202)
-            { url: "partition.json", id: "partition", v: 1 }]; // 🎼 reading notes on a staff (#259)
-        var LS_BUNDLED_SEEN = "ankitrain_v1_bundled_seen"; // {id: version} (was [id…] = version 1)
+            { url: "partition.json", id: "partition", v: 1 }] // 🎼 reading notes on a staff (#259)
+            .filter(function (b) { return deckAllowed(b.id) && (!b.restricted || !!USER_DECKS[USER]) && (!b.owner || !USER || USER === OWNER); });
+        var LS_BUNDLED_SEEN = NS + "bundled_seen"; // {id: version} (was [id…] = version 1)
         function loadExtraBundledDecks() {
             var seen;
             try { seen = JSON.parse(localStorage.getItem(LS_BUNDLED_SEEN) || "{}"); } catch (e) { seen = {}; }
             if (Array.isArray(seen)) seen = seen.reduce(function (o, id) { o[id] = 1; return o; }, {});
             var have = loadSources().map(function (s) { return String(s.id); });
-            var todo = EXTRA_BUNDLED.filter(function (b) { return !seen[b.id] || seen[b.id] < b.v; });
+            // the ghost's decks: loaded whenever missing, whatever « seen » says (#105)
+            var todo = EXTRA_BUNDLED.filter(function (b) {
+                // Antoine's own deck (owner, #202) too: a sync at startup can write back the list from before it came
+                return !seen[b.id] || seen[b.id] < b.v || ((!!USER_DECKS[USER] || b.owner) && have.indexOf(b.id) === -1);
+            });
             dlog("paquets intégrés", { prevus: EXTRA_BUNDLED.map(function (b) { return b.id; }), presents: have, deja_vus: seen, a_charger: todo.map(function (b) { return b.id; }) });
             return Promise.all(todo.map(function (b) {
-                var deleted = seen[b.id] && have.indexOf(b.id) === -1; // removed by the user: leave it gone
+                // removed by the user: leave it gone — except the ghost's decks,
+                // which may have been pruned by an older version (#79)
+                var deleted = seen[b.id] && have.indexOf(b.id) === -1 && !USER_DECKS[USER] && !b.owner; // 💤 puts it to sleep instead
                 if (deleted) { dlog("paquet intégré", { id: b.id, action: "ignoré (supprimé par l'utilisateur)" }); return b; }
                 return fetch(b.url)
                     .then(function (r) { return r.ok ? r.json() : null; })
@@ -3540,7 +3678,7 @@
         // Bundled decks already in this browser get their file's latest
         // content whenever it changes (new perso words from cuatroloop,
         // fixes…), progress untouched (#52). A deleted one stays deleted.
-        var LS_BUNDLED_SIG = "ankitrain_v1_bundled_sig"; // {id: content signature}
+        var LS_BUNDLED_SIG = NS + "bundled_sig"; // {id: content signature}
         function refreshBundledDecks() {
             var sigs;
             try { sigs = JSON.parse(localStorage.getItem(LS_BUNDLED_SIG) || "{}") || {}; } catch (e) { sigs = {}; }
@@ -3599,13 +3737,16 @@
             var toRemove = [];
             for (var i = 0; i < localStorage.length; i++) {
                 var k = localStorage.key(i);
-                if (k && k.indexOf("ankitrain_v1_") === 0) toRemove.push(k);
+                if (k && k.indexOf(NS + "") === 0) toRemove.push(k);
             }
             toRemove.forEach(function (k) { localStorage.removeItem(k); });
             toast("Données effacées (" + toRemove.length + " entrée(s))");
             // This device only: the cloud copy stays (it used to be wiped
-            // too, which lost progress that existed nowhere else — #82).
-            loadDefaultDeckIfEmpty().then(loadExtraBundledDecks).then(refreshBundledDecks).then(renderHome);
+            // too, which lost progress that existed nowhere else — #82) and
+            // comes straight back.
+            (fbUser ? fetchAndMergeFromFirestore().catch(function () { }) : Promise.resolve())
+                .then(function () { if (FULL_DECKS) return loadDefaultDeckIfEmpty().then(loadExtraBundledDecks).then(refreshBundledDecks); })
+                .then(renderHome);
         }
 
         // ═══════════════════════════════════════════════
@@ -3626,7 +3767,10 @@
             var el = document.getElementById("sync-status");
             if (!el) return;
             var labels = { synced: "✓ Synchronisé", syncing: "↻ Synchronisation…", offline: "⚠ Hors ligne", error: "⚠ Erreur de sync" };
-            el.textContent = labels[state] || "";
+            var l = labels[state] || "";
+            // Icon + text; on phones only the icon shows (#86), the text stays in the tooltip.
+            el.innerHTML = l ? esc(l.slice(0, 1)) + '<span class="ss-txt">' + esc(l.slice(1)) + "</span>" : "";
+            el.title = l;
             el.className = "sync-status sync-" + (state || "hidden");
         }
 
@@ -3648,8 +3792,17 @@
                     if (syncPending) { syncPending = false; flushSync(); }
                 });
         }
+        // Back to the app (#181): what was done on another device meanwhile comes
+        // in — on the home page only (a session in progress keeps its cards).
+        var lastPull = Date.now();
         document.addEventListener("visibilitychange", function () {
-            if (document.visibilityState === "hidden") { clearTimeout(syncTimer); flushSync(); }
+            if (document.visibilityState === "hidden") { clearTimeout(syncTimer); flushSync(); return; }
+            if (!fbUser || READONLY || Date.now() - lastPull < 20000 || document.getElementById("study").style.display === "flex") return;
+            lastPull = Date.now();
+            var t0 = Date.now();
+            fetchAndMergeFromFirestore().then(function () {
+                setSyncStatus("synced"); dlog("synchro réception", { ok: true, retour: true, duree_ms: Date.now() - t0 }); renderHome();
+            }, function (err) { dlog("synchro réception", { ok: false, retour: true, erreur: String(err) }); });
         });
         window.addEventListener("pagehide", function () { clearTimeout(syncTimer); flushSync(); });
         window.addEventListener("online", function () { if (fbUser) scheduleSync(); });
@@ -3668,7 +3821,12 @@
             return out.length ? out : [""];
         }
 
+        function isBundledSource(id) {
+            return id === "default" || EXTRA_BUNDLED.some(function (b) { return b.id === String(id); });
+        }
+
         function pushAllToFirestore() {
+            if (READONLY) return Promise.resolve(); // ?fantome=<name>: never writes (#122)
             if (!FIREBASE_ENABLED || !fbUser || !fbDb) return Promise.resolve();
             var sources = loadSources();
             var userRef = fbDb.collection("users").doc(fbUser.uid);
@@ -3707,6 +3865,7 @@
             batch.set(userRef, {
                 sources: sources.map(function (s) { return { id: String(s.id), name: s.name, decks: s.decks, isDefault: !!s.isDefault }; }),
                 theme: (function () { try { return localStorage.getItem(LS_THEME); } catch (e) { return null; } })(),
+                asleep: asleepState(), // 💤 (#178)
                 // ⚙ settings, for the other devices and the terminal (#239); newNow = today's new cards
                 // per deck as the app counts them (in time mode, from the time left)
                 settings: Object.assign({}, settings(), { newNow: { day: TODAY, n: newLimitPerDay() } }),
@@ -3734,7 +3893,7 @@
                 // no need to duplicate its content in Firestore.
                 var cardWrites = [];
                 sources.forEach(function (src) {
-                    if (src.isDefault) return;
+                    if (src.isDefault || isBundledSource(src.id)) return;
                     var json = JSON.stringify(loadCards(src.id));
                     var chunks = chunkString(json, 900000);
                     var chunkCol = userRef.collection("sources").doc(String(src.id)).collection("cardChunks");
@@ -3761,7 +3920,12 @@
             dump.sources.forEach(function (s) {
                 dump.perSource[s.id] = { cards: loadCards(s.id), srs: loadSRS(s.id), newCount: loadNewCount(s.id), flagged: loadFlagged(s.id), edits: loadEdits(s.id) };
             });
-            try { localStorage.setItem("ankitrain_v1_backup_" + Date.now(), JSON.stringify(dump)); } catch (e) { }
+            // only the last two are kept: one per pull used to pile up until storage was full (#181)
+            try {
+                var old = []; for (var bi = 0; bi < localStorage.length; bi++) { var bk = localStorage.key(bi); if (bk && bk.indexOf(NS + "backup_") === 0) old.push(bk); }
+                old.sort().slice(0, Math.max(0, old.length - 1)).forEach(function (k) { localStorage.removeItem(k); });
+            } catch (e) { }
+            try { localStorage.setItem(NS + "backup_" + Date.now(), JSON.stringify(dump)); } catch (e) { }
         }
 
         // Keeps whichever SRS entry was reviewed more recently. Entries
@@ -3807,7 +3971,48 @@
             var userRef = fbDb.collection("users").doc(fbUser.uid);
             return userRef.get().then(function (userDoc) {
                 var cloud = userDoc.exists ? userDoc.data() : null;
+                // Reset from afar (#122): a resetAt newer than the last one seen here
+                // wipes this name's local copy first, so it isn't sent back.
+                if (cloud && cloud.resetAt && !READONLY) {
+                    var seenReset = 0; try { seenReset = +localStorage.getItem(NS + "reset_seen") || 0; } catch (e) { }
+                    if (cloud.resetAt > seenReset) {
+                        var drop = []; for (var ri = 0; ri < localStorage.length; ri++) { var rk = localStorage.key(ri); if (rk && rk.indexOf(NS) === 0) drop.push(rk); }
+                        drop.forEach(function (k) { localStorage.removeItem(k); });
+                        MEM_CARDS = {};
+                        try { localStorage.setItem(NS + "reset_seen", String(cloud.resetAt)); } catch (e) { }
+                        dlog("remise à zéro", { utilisateur: USER, effacees: drop.length });
+                    }
+                }
+                // 💤 asleep decks (#178): the most recent list wins
+                if (cloud && cloud.asleep && (cloud.asleep.at || 0) > (asleepState().at || 0)) {
+                    try { localStorage.setItem(LS_ASLEEP, JSON.stringify({ ids: cloud.asleep.ids || [], at: cloud.asleep.at })); } catch (e) { }
+                }
+                // One deck reset from afar (#177): resetSources = {sourceId: time}. A time
+                // newer than the last one seen here drops this deck's reviews made BEFORE
+                // it — here only. Before (#260) it dropped everything, here and in the
+                // cloud: a device that had never seen the reset (a new browser, VS Code's)
+                // wiped all the progress made since, on every device.
+                if (cloud && cloud.resetSources && !READONLY) Object.keys(cloud.resetSources).forEach(function (sid) {
+                    var key = NS + "reset_src_" + sid, seen = 0, at = cloud.resetSources[sid];
+                    try { seen = +localStorage.getItem(key) || 0; } catch (e) { }
+                    if (at <= seen) return;
+                    var srs = loadSRS(sid), kept = {}, dropped = 0;
+                    Object.keys(srs).forEach(function (cid) { if ((srs[cid].lastReview || 0) >= at) kept[cid] = srs[cid]; else dropped++; });
+                    if (dropped) saveSRSRaw(sid, kept);
+                    try { localStorage.setItem(key, String(at)); } catch (e) { }
+                    dlog("paquet remis à zéro", { utilisateur: USER, source: sid, retirees: dropped, gardees: Object.keys(kept).length });
+                });
+                // the cloud's reviews made before such a reset don't come back either (#260)
+                function sinceReset(sid, srs) {
+                    var at = cloud && cloud.resetSources && cloud.resetSources[sid];
+                    if (!at || !srs) return srs || {};
+                    var out = {};
+                    Object.keys(srs).forEach(function (cid) { if ((srs[cid].lastReview || 0) >= at) out[cid] = srs[cid]; });
+                    return out;
+                }
                 var localSources = loadSources();
+                return afterResets();
+                function afterResets() {
 
                 if (!cloud || !cloud.sources || !cloud.sources.length) {
                     // Nothing in the cloud yet — upload whatever's local, if any.
@@ -3823,11 +4028,11 @@
                         var srcRef = userRef.collection("sources").doc(cs.id);
                         return Promise.all([srcRef.get(), fetchSourceCards(userRef, cs.id)]).then(function (r) {
                             var meta = r[0].exists ? r[0].data() : { srs: {}, newCount: {}, flagged: {} };
-                            var cards = r[1] || (cs.isDefault ? null : {});
                             var sid = cs.isDefault ? "default" : cs.id;
+                            var cards = r[1] || (isBundledSource(sid) ? null : {});
                             localSources.push({ id: sid, name: cs.name, decks: cs.decks, isDefault: !!cs.isDefault });
                             if (cards) saveCardsRaw(sid, cards);
-                            saveSRSRaw(sid, meta.srs || {});
+                            saveSRSRaw(sid, sinceReset(sid, meta.srs));
                             saveNewCountRaw(sid, meta.newCount || { day: TODAY, count: 0 });
                             saveFlaggedRaw(sid, meta.flagged || {});
                             saveEditsRaw(sid, meta.edits || {});
@@ -3855,7 +4060,7 @@
                         var meta = r[0].exists ? r[0].data() : { srs: {}, newCount: {}, flagged: {} };
                         if (own && r[1]) mergeOwnCards(local, cs, r[1]);
                         if (local) {
-                            saveSRSRaw(local.id, mergeSRS(loadSRS(local.id), meta.srs || {}));
+                            saveSRSRaw(local.id, mergeSRS(loadSRS(local.id), sinceReset(local.id, meta.srs)));
                             saveFlaggedRaw(local.id, mergeFlagged(loadFlagged(local.id), meta.flagged || {}));
                             saveEditsRaw(local.id, mergeEdits(loadEdits(local.id), meta.edits || {}));
                             // Higher of the two daily counters for today, so
@@ -3864,11 +4069,11 @@
                             var merged = (cloudNc.day === TODAY && cloudNc.count > (localNc.day === TODAY ? localNc.count : 0))
                                 ? cloudNc : localNc;
                             saveNewCountRaw(local.id, merged);
-                        } else if (r[1]) {
+                        } else if (r[1] || isBundledSource(cs.isDefault ? "default" : cs.id)) {
                             var sid = cs.isDefault ? "default" : cs.id;
                             localSources.push({ id: sid, name: cs.name, decks: cs.decks, isDefault: !!cs.isDefault });
-                            saveCardsRaw(sid, r[1]);
-                            saveSRSRaw(sid, meta.srs || {});
+                            if (r[1]) saveCardsRaw(sid, r[1]);
+                            saveSRSRaw(sid, sinceReset(sid, meta.srs));
                             saveNewCountRaw(sid, meta.newCount || { day: TODAY, count: 0 });
                             saveFlaggedRaw(sid, meta.flagged || {});
                             saveEditsRaw(sid, meta.edits || {});
@@ -3881,6 +4086,7 @@
                     if (cloud.theme) { try { localStorage.setItem(LS_THEME, cloud.theme); } catch (e) { } applyTheme(); updateThemeToggleIcon(); }
                     return pushAllToFirestore(); // write the merged result back
                 });
+                }
             });
         }
 
@@ -3896,6 +4102,7 @@
         function saveEditsRaw(sid, ed) { try { localStorage.setItem(LS_EDITS + sid, JSON.stringify(ed)); } catch (e) { } }
 
         function deleteSourceFromFirestore(sourceId) {
+            if (READONLY) return Promise.resolve();
             if (!FIREBASE_ENABLED || !fbUser || !fbDb) return Promise.resolve();
             var srcRef = fbDb.collection("users").doc(fbUser.uid).collection("sources").doc(String(sourceId));
             return Promise.all([srcRef.collection("cardChunks").get(), srcRef.collection("photos").get()]).then(function (snaps) {
@@ -3906,6 +4113,7 @@
             }).catch(function (err) { console.error("Firestore source delete failed:", err); });
         }
         function wipeFirestoreForUser() {
+            if (READONLY) return Promise.resolve();
             if (!FIREBASE_ENABLED || !fbUser || !fbDb) return Promise.resolve();
             var userRef = fbDb.collection("users").doc(fbUser.uid);
             return userRef.collection("sources").get().then(function (snap) {
@@ -3921,7 +4129,7 @@
             var toRemove = [];
             for (var i = 0; i < localStorage.length; i++) {
                 var k = localStorage.key(i);
-                if (k && k.indexOf("ankitrain_v1_") === 0 && k.indexOf("ankitrain_v1_backup_") !== 0) toRemove.push(k);
+                if (k && k.indexOf(NS + "") === 0 && k.indexOf(NS + "backup_") !== 0) toRemove.push(k);
             }
             toRemove.forEach(function (k) { localStorage.removeItem(k); });
         }
@@ -4507,6 +4715,10 @@
             renderHeatmap();
             var sources = loadSources();
             var el = document.getElementById("h-sources");
+            if (!USER) { el.innerHTML = '<div class="h-empty">Choisis ton nom ci-dessus.</div>'; return; }
+            // Bundled cards come from their files at start (#116): wait for them.
+            if (FULL_DECKS && !decksReady) { el.innerHTML = '<div class="h-empty">Chargement des paquets…</div>'; return; }
+            if (!sources.length && !FULL_DECKS) { el.innerHTML = '<div class="h-empty">Aucun paquet pour l\'instant.</div>'; return; }
             if (!sources.length) {
                 el.innerHTML = '<div class="h-empty">Aucun deck importé.<br>Pré-traitez votre .apkg avec <code>scripts/extract.py</code> puis importez le JSON.</div>';
                 return;
@@ -5704,7 +5916,7 @@
         // cards (+ its native audio), word class / gender. Data from
         // enrich_es.json (built by enrich_es.py); on/off per device.
         // ═══════════════════════════════════════════════
-        var LS_FULL = "ankitrain_v1_full_render"; // "1" | "0" (default on)
+        var LS_FULL = NS + "full_render"; // "1" | "0" (default on)
         var ENRICH = null;
         fetch("enrich_es.json").then(function (r) { return r.ok ? r.json() : null; })
             .then(function (d) { ENRICH = d; }).catch(function () { });
@@ -5890,7 +6102,7 @@
         // known shown as text, the active line (hint + blanks) centred,
         // the others as greyed blanks. Same typing / rating engine.
         // ═══════════════════════════════════════════════
-        var LS_LYRICS = "ankitrain_v1_lyrics"; // {hint: trad|context|initials, intro: strophe|lines|all}
+        var LS_LYRICS = NS + "lyrics"; // {hint: trad|context|initials, intro: strophe|lines|all}
         function lyricsOpts() {
             var o = {};
             try { o = JSON.parse(localStorage.getItem(LS_LYRICS) || "{}") || {}; } catch (e) { }
@@ -8277,7 +8489,7 @@
                     "Aucune carte marquée pour cette source.": "Nessuna carta segnalata in questa fonte.", "Aucune progression à exporter pour cette source.": "Nessun progresso da esportare per questa fonte.",
                     "Rien à dicter : la dictée reprend les cartes déjà passées en révision à l'écrit": "Niente da dettare: il dettato riprende le carte già passate in ripasso per iscritto",
                     "Supprimer cette source et toute la progression ?": "Eliminare questa fonte e tutti i progressi?",
-                    "Aucune carte ne correspond.": "Nessuna carta corrisponde.", "Aucun paquet pour l'instant.": "Ancora nessun mazzo.", "Choisis ton nom ci-dessus.": "Scegli il tuo nome qui sopra."
+                    "Aucune carte ne correspond.": "Nessuna carta corrisponde.", "Chargement des paquets…": "Caricamento dei mazzi…", "Aucun paquet pour l'instant.": "Ancora nessun mazzo.", "Choisis ton nom ci-dessus.": "Scegli il tuo nome qui sopra."
                 },
                 re: [
                     [/^(\d+)j$/, "$1g"], [/^(\d+)mo$/, "$1 mesi"], [/^([\d.]+)a$/, "$1 anni"], // next interval on the rating pills
@@ -8347,7 +8559,7 @@
 
         // ── Combo (#117) ── words right in a row (no help: Difficile, Correct,
         // Facile), kept across sessions; « À revoir » breaks it. Days in a row.
-        var LS_COMBO = "ankitrain_v1_combo";
+        var LS_COMBO = NS + "combo";
         var COMBO_STEPS = [[100, "LÉGENDAIRE !"], [50, "INCROYABLE !"], [25, "GÉNIAL !"], [10, "SUPER !"], [5, "BIEN !"]];
         function comboState() {
             var o = {};
@@ -8564,8 +8776,31 @@
 
         // ── INIT ──
         updateThemeToggleIcon();
-        retireMergedSources();
-        loadDefaultDeckIfEmpty().then(loadExtraBundledDecks).then(refreshBundledDecks).then(ensurePersoSource).then(renderHome).then(logStartup).then(showNewsIfAny);
+        renderUserPicker();
+        if (USER && FIREBASE_ENABLED) fbUser = { uid: USER };
+        listCloudUsers();
+        renderHome();
+        // The cloud pull never holds the decks back more than 3 s (offline,
+        // Firestore unreachable…): local data and bundled decks load anyway (#104).
+        // A slow pull isn't an error (#105): the home updates when it lands.
+        var pull = fbUser ? fetchAndMergeFromFirestore() : null, pullStart = Date.now();
+        if (pull) pull.then(function () {
+            setSyncStatus("synced"); dlog("synchro réception", { ok: true, duree_ms: Date.now() - pullStart }); renderHome();
+        }, function (err) {
+            console.error("sync pull failed:", err); setSyncStatus(navigator.onLine === false ? "offline" : "error");
+            dlog("synchro réception", { ok: false, erreur: String(err), duree_ms: Date.now() - pullStart });
+        });
+        var pullWait = new Promise(function (res) { setTimeout(function () { res("lente"); }, 3000); });
+        (pull ? Promise.race([pull.then(function () { return "ok"; }, function () { return "erreur"; }), pullWait]).then(function (r) {
+            if (r === "lente") dlog("synchro réception", { attente: "plus de 3 s, les paquets se chargent sans attendre" });
+        }) : Promise.resolve())
+            .then(function () {
+                if (!FULL_DECKS) return;
+                retireMergedSources(); // « Mots fréquents » → Vocabulaire, progress kept (#170), before pruning
+                pruneSources();
+                return loadDefaultDeckIfEmpty().then(loadExtraBundledDecks).then(refreshBundledDecks).then(ensurePersoSource);
+            })
+            .then(function () { decksReady = true; renderHome(); }).then(logStartup).then(showNewsIfAny);
     </script>
 </body>
 
