@@ -20,3 +20,5 @@ await close();
 ## Mise en ligne
 
 L'appli est servie depuis le dépôt `antoine123456/typeinanki` (branche `main`), à l'adresse `antoine123456.github.io/typeinanki/`. La branche `site` de ce dépôt-ci ne porte que la page d'accueil avec les liens : ne pas y fusionner `main`. Pour publier : pousser sur `main`, fusionner `main` dans `firebase-debug`, puis pousser `firebase-debug` sur `typeinanki` (`git push https://github.com/antoine123456/typeinanki firebase-debug:main`).
+
+Numéro de version (#306) : `v1.N`, où N est l'`id` de la dernière entrée des nouveautés (`NEWS`). Il s'affiche sous le calendrier de l'accueil. Chaque changement publié ajoute une entrée aux nouveautés, donc le numéro monte tout seul.
